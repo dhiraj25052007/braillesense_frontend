@@ -1,0 +1,1510 @@
+
+import React, { useState } from 'react';
+import {
+  SafeAreaView,
+  ScrollView,
+  StatusBar,
+  StyleSheet,
+  Text,
+  View,
+  Pressable,
+} from 'react-native';
+import { logout, type ChildProfile, type UserProfile } from '../api';
+
+type TabName = 'Home' | 'Learn' | 'Practice' | 'Profile';
+
+export type HomeScreenProps = {
+  user?: UserProfile | null;
+  child?: ChildProfile | null;
+  onLogout?: () => void;
+};
+
+const C = {
+  bg: '#FFF9F1',
+  white: '#FFFFFF',
+  ink: '#30334A',
+  muted: '#85879A',
+  coral: '#FF806D',
+  coralLight: '#FFE1D9',
+  lavender: '#E9E2FF',
+  purple: '#7865C8',
+  blue: '#DCEEFF',
+  blueDark: '#477EB8',
+  mint: '#DDF5E9',
+  green: '#3D9B79',
+  yellow: '#FFF0C2',
+  border: '#F0E8DF',
+};
+
+const letters = [
+  { letter: 'A', pattern: [1], sound: '⠁', color: C.coralLight },
+  { letter: 'B', pattern: [1, 2], sound: '⠃', color: C.lavender },
+  { letter: 'C', pattern: [1, 4], sound: '⠉', color: C.blue },
+  { letter: 'D', pattern: [1, 4, 5], sound: '⠙', color: C.mint },
+  { letter: 'E', pattern: [1, 5], sound: '⠑', color: C.yellow },
+  { letter: 'F', pattern: [1, 2, 4], sound: '⠋', color: C.coralLight },
+];
+
+const lessons = [
+  {
+    title: 'Meet the Letters',
+    subtitle: 'Learn A to Z',
+    emoji: '🔤',
+    color: C.lavender,
+    progress: '3 of 8 lessons',
+  },
+  {
+    title: 'Number Explorer',
+    subtitle: 'Discover 0 to 9',
+    emoji: '🔢',
+    color: C.blue,
+    progress: 'Start learning',
+  },
+  {
+    title: 'Little Words',
+    subtitle: 'Read your first words',
+    emoji: '📖',
+    color: C.mint,
+    progress: 'Start learning',
+  },
+  {
+    title: 'Braille Basics',
+    subtitle: 'Understand six dots',
+    emoji: '🟠',
+    color: C.yellow,
+    progress: 'Start learning',
+  },
+];
+
+function BrailleCell({
+  pattern,
+  size = 13,
+}: {
+  pattern: number[];
+  size?: number;
+}) {
+  return (
+    <View style={styles.brailleCell}>
+      {[1, 2, 3, 4, 5, 6].map((dot) => (
+        <View
+          key={dot}
+          style={{
+            width: size,
+            height: size,
+            borderRadius: size / 2,
+            margin: 3,
+            backgroundColor: pattern.includes(dot)
+              ? C.purple
+              : '#E9E5F0',
+          }}
+        />
+      ))}
+    </View>
+  );
+}
+
+function SectionTitle({
+  title,
+  action,
+  onAction,
+}: {
+  title: string;
+  action?: string;
+  onAction?: () => void;
+}) {
+  return (
+    <View style={styles.sectionHeader}>
+      <Text style={styles.sectionTitle}>{title}</Text>
+      {action && onAction && (
+        <Pressable onPress={onAction}>
+          <Text style={styles.link}>{action}</Text>
+        </Pressable>
+      )}
+    </View>
+  );
+}
+
+export default function HomeScreen({
+  user,
+  child,
+  onLogout,
+}: HomeScreenProps = {}) {
+  const [tab, setTab] = useState<TabName>('Home');
+  const [goalDone, setGoalDone] = useState(false);
+  const [completedLetters, setCompletedLetters] = useState<string[]>([
+    'A',
+    'B',
+    'C',
+  ]);
+  const [selectedLetter, setSelectedLetter] = useState('A');
+  const [quizAnswer, setQuizAnswer] = useState<string | null>(null);
+  const [quizChecked, setQuizChecked] = useState(false);
+
+  const selected = letters.find(
+    (item) => item.letter === selectedLetter,
+  ) ?? letters[0];
+
+  const chooseTab = (nextTab: TabName) => {
+    setTab(nextTab);
+  };
+
+  const toggleLetterComplete = (letter: string) => {
+    setCompletedLetters((previous) =>
+      previous.includes(letter)
+        ? previous.filter((item) => item !== letter)
+        : [...previous, letter],
+    );
+  };
+
+  const renderHome = () => (
+    <>
+      <View style={styles.topBar}>
+        <View style={styles.brandRow}>
+          <View style={styles.brandIcon}>
+            <Text style={styles.brandIconText}>⠿</Text>
+          </View>
+          <View>
+            <Text style={styles.brandName}>BrailleSense</Text>
+            <Text style={styles.brandTagline}>Learn by touch!</Text>
+          </View>
+        </View>
+
+        <View style={styles.streakPill}>
+          <Text style={styles.streakEmoji}>🔥</Text>
+          <Text style={styles.streakText}>3 days</Text>
+        </View>
+      </View>
+
+      <View style={styles.welcomeCard}>
+        <View style={styles.welcomeCopy}>
+          <Text style={styles.welcomeEyebrow}>YOUR LEARNING ADVENTURE</Text>
+          <Text style={styles.welcomeTitle}>Hello, little star! ✨</Text>
+          <Text style={styles.welcomeDescription}>
+            Every dot you learn brings a new discovery.
+          </Text>
+
+          <Pressable
+            style={styles.primaryButton}
+            onPress={() => chooseTab('Learn')}
+          >
+            <Text style={styles.primaryButtonText}>Let's learn!</Text>
+            <Text style={styles.buttonArrow}> →</Text>
+          </Pressable>
+        </View>
+
+        <View style={styles.mascotWrap}>
+          <View style={styles.mascotCircle}>
+            <Text style={styles.mascotEmoji}>🦊</Text>
+          </View>
+          <View style={styles.mascotSparkle}>
+            <Text>✦</Text>
+          </View>
+        </View>
+
+        <View style={styles.welcomeDecorationOne} />
+        <View style={styles.welcomeDecorationTwo} />
+      </View>
+
+      <View style={styles.statsRow}>
+        <View style={[styles.statCard, { backgroundColor: C.lavender }]}>
+          <Text style={styles.statEmoji}>⭐</Text>
+          <Text style={styles.statNumber}>
+            {completedLetters.length * 10}
+          </Text>
+          <Text style={styles.statLabel}>Stars earned</Text>
+        </View>
+
+        <View style={[styles.statCard, { backgroundColor: C.mint }]}>
+          <Text style={styles.statEmoji}>📚</Text>
+          <Text style={styles.statNumber}>{completedLetters.length}</Text>
+          <Text style={styles.statLabel}>Letters learned</Text>
+        </View>
+
+        <View style={[styles.statCard, { backgroundColor: C.yellow }]}>
+          <Text style={styles.statEmoji}>🎯</Text>
+          <Text style={styles.statNumber}>{goalDone ? '100%' : '60%'}</Text>
+          <Text style={styles.statLabel}>Daily goal</Text>
+        </View>
+      </View>
+
+      <SectionTitle
+        title="Your daily adventure"
+        action="See lessons"
+        onAction={() => chooseTab('Learn')}
+      />
+
+      <View style={styles.goalCard}>
+        <View style={styles.goalIcon}>
+          <Text style={styles.goalEmoji}>🔤</Text>
+        </View>
+
+        <View style={styles.goalContent}>
+          <Text style={styles.goalEyebrow}>TODAY'S MINI GOAL</Text>
+          <Text style={styles.goalTitle}>Meet the letter A</Text>
+          <Text style={styles.goalDescription}>
+            {goalDone
+              ? 'Amazing! You completed your goal.'
+              : 'Learn one letter and earn 10 stars.'}
+          </Text>
+          <View style={styles.progressTrack}>
+            <View
+              style={[
+                styles.progressFill,
+                { width: goalDone ? '100%' : '60%' },
+              ]}
+            />
+          </View>
+        </View>
+
+        <Pressable
+          style={[
+            styles.goalAction,
+            goalDone && styles.goalActionDone,
+          ]}
+          onPress={() => {
+            if (!goalDone) {
+              setGoalDone(true);
+              setCompletedLetters((previous) =>
+                previous.includes('A') ? previous : [...previous, 'A'],
+              );
+            }
+          }}
+        >
+          <Text style={styles.goalActionText}>
+            {goalDone ? '✓' : '→'}
+          </Text>
+        </Pressable>
+      </View>
+
+      <SectionTitle
+        title="Choose your adventure"
+        action="View all"
+        onAction={() => chooseTab('Learn')}
+      />
+
+      <View style={styles.lessonGrid}>
+        {lessons.map((lesson, index) => (
+          <Pressable
+            key={lesson.title}
+            style={[styles.lessonCard, { backgroundColor: lesson.color }]}
+            onPress={() => {
+              if (index === 0) {
+                chooseTab('Learn');
+              } else {
+                chooseTab('Practice');
+              }
+            }}
+          >
+            <Text style={styles.lessonEmoji}>{lesson.emoji}</Text>
+            <Text style={styles.lessonTitle}>{lesson.title}</Text>
+            <Text style={styles.lessonSubtitle}>{lesson.subtitle}</Text>
+            <View style={styles.lessonBottom}>
+              <Text style={styles.lessonProgress}>{lesson.progress}</Text>
+              <Text style={styles.lessonArrow}>↗</Text>
+            </View>
+          </Pressable>
+        ))}
+      </View>
+
+      <SectionTitle title="Your recent letters" />
+
+      <View style={styles.lettersCard}>
+        <Text style={styles.cardDescription}>
+          Tap a letter to practise its Braille pattern.
+        </Text>
+
+        <View style={styles.lettersRow}>
+          {letters.slice(0, 4).map((item) => (
+            <Pressable
+              key={item.letter}
+              onPress={() => {
+                setSelectedLetter(item.letter);
+                chooseTab('Learn');
+              }}
+              style={[
+                styles.letterChip,
+                { backgroundColor: item.color },
+              ]}
+            >
+              <Text style={styles.letterChipText}>{item.letter}</Text>
+              <Text style={styles.letterBraille}>{item.sound}</Text>
+            </Pressable>
+          ))}
+        </View>
+      </View>
+
+      <View style={styles.encouragementCard}>
+        <Text style={styles.encouragementEmoji}>🌈</Text>
+        <View style={styles.encouragementCopy}>
+          <Text style={styles.encouragementTitle}>You're doing great!</Text>
+          <Text style={styles.encouragementText}>
+            Small steps lead to wonderful discoveries.
+          </Text>
+        </View>
+      </View>
+    </>
+  );
+
+  const renderLearn = () => (
+    <>
+      <Text style={styles.pageEyebrow}>EXPLORE AND DISCOVER</Text>
+      <Text style={styles.pageTitle}>Let's learn! 📚</Text>
+      <Text style={styles.pageDescription}>
+        Choose a letter and discover its six-dot pattern.
+      </Text>
+
+      <View style={styles.learnHero}>
+        <Text style={styles.learnHeroEmoji}>💡</Text>
+        <View style={styles.learnHeroCopy}>
+          <Text style={styles.learnHeroTitle}>Six dots, many possibilities!</Text>
+          <Text style={styles.learnHeroText}>
+            Each Braille character has its own unique pattern.
+          </Text>
+        </View>
+      </View>
+
+      <SectionTitle title="Alphabet explorer" />
+
+      <View style={styles.alphabetGrid}>
+        {letters.map((item) => {
+          const isSelected = item.letter === selectedLetter;
+          const isComplete = completedLetters.includes(item.letter);
+
+          return (
+            <Pressable
+              key={item.letter}
+              onPress={() => setSelectedLetter(item.letter)}
+              style={[
+                styles.alphabetCard,
+                { backgroundColor: item.color },
+                isSelected && styles.alphabetCardSelected,
+              ]}
+            >
+              <Text style={styles.alphabetLetter}>{item.letter}</Text>
+              <Text style={styles.alphabetBraille}>{item.sound}</Text>
+              {isComplete && (
+                <View style={styles.completedBadge}>
+                  <Text style={styles.completedBadgeText}>✓</Text>
+                </View>
+              )}
+            </Pressable>
+          );
+        })}
+      </View>
+
+      <View style={styles.detailCard}>
+        <Text style={styles.detailEyebrow}>YOUR SELECTED LETTER</Text>
+        <Text style={styles.detailLetter}>{selected.letter}</Text>
+        <BrailleCell pattern={selected.pattern} size={19} />
+        <Text style={styles.detailCaption}>
+          Braille pattern for {selected.letter}
+        </Text>
+
+        <View style={styles.dotLegend}>
+          {[1, 2, 3, 4, 5, 6].map((dot) => (
+            <View
+              key={dot}
+              style={[
+                styles.dotLegendItem,
+                {
+                  backgroundColor: selected.pattern.includes(dot)
+                    ? C.lavender
+                    : '#F6F3F8',
+                },
+              ]}
+            >
+              <Text style={styles.dotLegendText}>{dot}</Text>
+            </View>
+          ))}
+        </View>
+
+        <Pressable
+          style={styles.primaryWideButton}
+          onPress={() => toggleLetterComplete(selected.letter)}
+        >
+          <Text style={styles.primaryButtonText}>
+            {completedLetters.includes(selected.letter)
+              ? 'Mark as not practised'
+              : '✓ Mark as learned'}
+          </Text>
+        </Pressable>
+      </View>
+    </>
+  );
+
+  const renderPractice = () => (
+    <>
+      <Text style={styles.pageEyebrow}>PLAY • LEARN • GROW</Text>
+      <Text style={styles.pageTitle}>Practice time! 🎯</Text>
+      <Text style={styles.pageDescription}>
+        Try a little challenge and build your Braille skills.
+      </Text>
+
+      <View style={styles.practiceHero}>
+        <Text style={styles.practiceHeroEmoji}>🧩</Text>
+        <Text style={styles.practiceHeroTitle}>Dot detective</Text>
+        <Text style={styles.practiceHeroText}>
+          Look at the pattern. Which letter does it represent?
+        </Text>
+      </View>
+
+      <View style={styles.quizCard}>
+        <View style={styles.quizTopRow}>
+          <Text style={styles.quizLabel}>QUESTION 1</Text>
+          <Text style={styles.quizPoints}>⭐ 10 points</Text>
+        </View>
+
+        <Text style={styles.quizQuestion}>
+          Which letter matches this pattern?
+        </Text>
+
+        <View style={styles.quizPattern}>
+          <BrailleCell pattern={[1, 2]} size={21} />
+        </View>
+
+        <View style={styles.answerGrid}>
+          {['A', 'B', 'C', 'D'].map((answer) => {
+            const isChosen = quizAnswer === answer;
+            const isCorrect = quizChecked && answer === 'B';
+            const isWrong = quizChecked && isChosen && answer !== 'B';
+
+            return (
+              <Pressable
+                key={answer}
+                disabled={quizChecked}
+                onPress={() => setQuizAnswer(answer)}
+                style={[
+                  styles.answerButton,
+                  isChosen && styles.answerSelected,
+                  isCorrect && styles.answerCorrect,
+                  isWrong && styles.answerWrong,
+                ]}
+              >
+                <Text style={styles.answerLetter}>{answer}</Text>
+                <Text style={styles.answerBraille}>
+                  {letters.find((item) => item.letter === answer)?.sound}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+
+        {quizChecked && (
+          <View
+            style={[
+              styles.quizFeedback,
+              {
+                backgroundColor:
+                  quizAnswer === 'B' ? C.mint : C.coralLight,
+              },
+            ]}
+          >
+            <Text style={styles.quizFeedbackText}>
+              {quizAnswer === 'B'
+                ? '🎉 Correct! Well done!'
+                : '💛 Good try! The correct answer is B.'}
+            </Text>
+          </View>
+        )}
+
+        <Pressable
+          style={[
+            styles.primaryWideButton,
+            !quizAnswer && !quizChecked && styles.buttonDisabled,
+          ]}
+          disabled={!quizAnswer && !quizChecked}
+          onPress={() => {
+            if (quizChecked) {
+              setQuizAnswer(null);
+              setQuizChecked(false);
+            } else {
+              setQuizChecked(true);
+            }
+          }}
+        >
+          <Text style={styles.primaryButtonText}>
+            {quizChecked ? 'Try again' : 'Check answer'}
+          </Text>
+        </Pressable>
+      </View>
+
+      <View style={styles.practiceTip}>
+        <Text style={styles.practiceTipEmoji}>💡</Text>
+        <View style={styles.encouragementCopy}>
+          <Text style={styles.encouragementTitle}>Practice tip</Text>
+          <Text style={styles.encouragementText}>
+            Remember: Braille cells have two columns and three rows.
+          </Text>
+        </View>
+      </View>
+    </>
+  );
+
+  const renderProfile = () => (
+    <>
+      <Text style={styles.pageEyebrow}>YOUR OWN LITTLE WORLD</Text>
+      <Text style={styles.pageTitle}>My profile 🧸</Text>
+
+      <View style={styles.profileHero}>
+        <View style={styles.profileAvatar}>
+          <Text style={styles.profileAvatarText}>🦊</Text>
+        </View>
+        <Text style={styles.profileName}>
+          {child?.name ? child.name : 'Little Learner'}
+        </Text>
+        <Text style={styles.profileSubtitle}>
+          {user?.name ? `Parent: ${user.name}` : 'My Braille adventure'}
+        </Text>
+        <View style={styles.profileLevel}>
+          <Text style={styles.profileLevelText}>🌟 Curious Explorer</Text>
+        </View>
+      </View>
+
+      <SectionTitle title="My achievements" />
+
+      <View style={styles.achievementRow}>
+        <View style={[styles.achievementIcon, { backgroundColor: C.yellow }]}>
+          <Text style={styles.achievementEmoji}>⭐</Text>
+        </View>
+        <View style={styles.achievementCopy}>
+          <Text style={styles.achievementTitle}>Star collector</Text>
+          <Text style={styles.achievementDescription}>
+            Earn stars by learning new letters.
+          </Text>
+        </View>
+        <Text style={styles.achievementCount}>
+          {completedLetters.length * 10}
+        </Text>
+      </View>
+
+      <View style={styles.achievementRow}>
+        <View style={[styles.achievementIcon, { backgroundColor: C.mint }]}>
+          <Text style={styles.achievementEmoji}>🔤</Text>
+        </View>
+        <View style={styles.achievementCopy}>
+          <Text style={styles.achievementTitle}>Letter explorer</Text>
+          <Text style={styles.achievementDescription}>
+            Letters marked as learned.
+          </Text>
+        </View>
+        <Text style={styles.achievementCount}>
+          {completedLetters.length}
+        </Text>
+      </View>
+
+      <View style={styles.achievementRow}>
+        <View style={[styles.achievementIcon, { backgroundColor: C.coralLight }]}>
+          <Text style={styles.achievementEmoji}>🔥</Text>
+        </View>
+        <View style={styles.achievementCopy}>
+          <Text style={styles.achievementTitle}>Learning streak</Text>
+          <Text style={styles.achievementDescription}>
+            Keep coming back to practise.
+          </Text>
+        </View>
+        <Text style={styles.achievementCount}>3 days</Text>
+      </View>
+
+      <View style={styles.profileNote}>
+        <Text style={styles.profileNoteEmoji}>💛</Text>
+        <Text style={styles.profileNoteText}>
+          Everyone learns at their own pace. Keep exploring and have fun!
+        </Text>
+      </View>
+
+      {onLogout && (
+        <Pressable
+          style={styles.logoutButton}
+          onPress={async () => {
+            await logout();
+            onLogout();
+          }}
+        >
+          <Text style={styles.logoutButtonText}>Log out / Switch learner</Text>
+        </Pressable>
+      )}
+    </>
+  );
+
+  return (
+    <SafeAreaView style={styles.safe}>
+      <StatusBar barStyle="dark-content" />
+
+      <ScrollView
+        style={styles.scroll}
+        contentContainerStyle={styles.content}
+        showsVerticalScrollIndicator={false}
+      >
+        {tab === 'Home' && renderHome()}
+        {tab === 'Learn' && renderLearn()}
+        {tab === 'Practice' && renderPractice()}
+        {tab === 'Profile' && renderProfile()}
+
+        <Text style={styles.footer}>
+          Made with 💛 for every little learner
+        </Text>
+      </ScrollView>
+
+      <View style={styles.bottomNav}>
+        {(
+          [
+            { name: 'Home', emoji: '🏡', label: 'Home' },
+            { name: 'Learn', emoji: '📚', label: 'Learn' },
+            { name: 'Practice', emoji: '🎯', label: 'Practice' },
+            { name: 'Profile', emoji: '🧸', label: 'Profile' },
+          ] as const
+        ).map((item) => {
+          const active = tab === item.name;
+
+          return (
+            <Pressable
+              key={item.name}
+              onPress={() => chooseTab(item.name)}
+              style={styles.navItem}
+            >
+              <View
+                style={[
+                  styles.navIconWrap,
+                  active && styles.navIconWrapActive,
+                ]}
+              >
+                <Text style={styles.navEmoji}>{item.emoji}</Text>
+              </View>
+              <Text
+                style={[
+                  styles.navLabel,
+                  active && styles.navLabelActive,
+                ]}
+              >
+                {item.label}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </View>
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  safe: {
+    flex: 1,
+    backgroundColor: C.bg,
+  },
+  scroll: {
+    flex: 1,
+  },
+  content: {
+    paddingHorizontal: 20,
+    paddingTop: 12,
+    paddingBottom: 24,
+  },
+  topBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 20,
+  },
+  brandRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  brandIcon: {
+    width: 46,
+    height: 46,
+    borderRadius: 15,
+    backgroundColor: C.coralLight,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  brandIconText: {
+    color: C.coral,
+    fontSize: 30,
+  },
+  brandName: {
+    fontSize: 20,
+    fontWeight: '800',
+    color: C.ink,
+  },
+  brandTagline: {
+    fontSize: 11,
+    color: C.muted,
+    marginTop: 2,
+  },
+  streakPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: C.yellow,
+    borderRadius: 18,
+    paddingHorizontal: 11,
+    paddingVertical: 8,
+    gap: 5,
+  },
+  streakEmoji: {
+    fontSize: 16,
+  },
+  streakText: {
+    color: C.ink,
+    fontSize: 12,
+    fontWeight: '800',
+  },
+  welcomeCard: {
+    position: 'relative',
+    overflow: 'hidden',
+    backgroundColor: C.coralLight,
+    borderRadius: 25,
+    padding: 20,
+    minHeight: 205,
+    flexDirection: 'row',
+    marginBottom: 17,
+  },
+  welcomeCopy: {
+    flex: 1,
+    zIndex: 2,
+    paddingRight: 4,
+  },
+  welcomeEyebrow: {
+    color: '#A75A50',
+    fontSize: 9,
+    fontWeight: '800',
+    letterSpacing: 1,
+  },
+  welcomeTitle: {
+    color: C.ink,
+    fontSize: 23,
+    fontWeight: '900',
+    marginTop: 11,
+    lineHeight: 29,
+  },
+  welcomeDescription: {
+    color: '#6F5960',
+    fontSize: 12,
+    lineHeight: 18,
+    marginTop: 7,
+    maxWidth: 200,
+  },
+  primaryButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    backgroundColor: C.coral,
+    borderRadius: 13,
+    paddingHorizontal: 15,
+    paddingVertical: 11,
+    marginTop: 16,
+  },
+  primaryButtonText: {
+    color: C.white,
+    fontSize: 12,
+    fontWeight: '800',
+  },
+  buttonArrow: {
+    color: C.white,
+    fontWeight: '800',
+  },
+  mascotWrap: {
+    width: 105,
+    alignItems: 'center',
+    justifyContent: 'center',
+    zIndex: 2,
+  },
+  mascotCircle: {
+    width: 96,
+    height: 96,
+    borderRadius: 48,
+    backgroundColor: '#FFFFFFA8',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  mascotEmoji: {
+    fontSize: 62,
+  },
+  mascotSparkle: {
+    position: 'absolute',
+    right: 2,
+    top: 18,
+    width: 27,
+    height: 27,
+    borderRadius: 14,
+    backgroundColor: C.yellow,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  welcomeDecorationOne: {
+    position: 'absolute',
+    right: -22,
+    bottom: -35,
+    width: 100,
+    height: 100,
+    borderRadius: 50,
+    backgroundColor: '#FFFFFF35',
+  },
+  welcomeDecorationTwo: {
+    position: 'absolute',
+    right: 110,
+    top: -35,
+    width: 70,
+    height: 70,
+    borderRadius: 35,
+    backgroundColor: '#FFFFFF35',
+  },
+  statsRow: {
+    flexDirection: 'row',
+    gap: 10,
+    marginBottom: 26,
+  },
+  statCard: {
+    flex: 1,
+    minHeight: 110,
+    borderRadius: 19,
+    padding: 12,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  statEmoji: {
+    fontSize: 21,
+    marginBottom: 5,
+  },
+  statNumber: {
+    color: C.ink,
+    fontSize: 21,
+    fontWeight: '900',
+  },
+  statLabel: {
+    color: C.muted,
+    fontSize: 10,
+    marginTop: 4,
+    textAlign: 'center',
+  },
+  sectionHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 13,
+    marginTop: 3,
+  },
+  sectionTitle: {
+    fontSize: 18,
+    fontWeight: '900',
+    color: C.ink,
+  },
+  link: {
+    color: C.purple,
+    fontSize: 12,
+    fontWeight: '800',
+  },
+  goalCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: C.white,
+    borderRadius: 20,
+    padding: 14,
+    borderWidth: 1,
+    borderColor: C.border,
+    marginBottom: 25,
+    gap: 12,
+  },
+  goalIcon: {
+    width: 54,
+    height: 58,
+    borderRadius: 16,
+    backgroundColor: C.yellow,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  goalEmoji: {
+    fontSize: 28,
+  },
+  goalContent: {
+    flex: 1,
+  },
+  goalEyebrow: {
+    color: C.coral,
+    fontSize: 9,
+    fontWeight: '900',
+    letterSpacing: 0.6,
+  },
+  goalTitle: {
+    color: C.ink,
+    fontSize: 14,
+    fontWeight: '800',
+    marginTop: 4,
+  },
+  goalDescription: {
+    color: C.muted,
+    fontSize: 10,
+    marginTop: 4,
+  },
+  progressTrack: {
+    height: 6,
+    borderRadius: 5,
+    backgroundColor: '#F0EDF3',
+    overflow: 'hidden',
+    marginTop: 9,
+  },
+  progressFill: {
+    height: 6,
+    borderRadius: 5,
+    backgroundColor: C.coral,
+  },
+  goalAction: {
+    width: 34,
+    height: 34,
+    borderRadius: 12,
+    backgroundColor: C.coral,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  goalActionDone: {
+    backgroundColor: C.green,
+  },
+  goalActionText: {
+    color: C.white,
+    fontWeight: '900',
+    fontSize: 18,
+  },
+  lessonGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 12,
+    marginBottom: 25,
+  },
+  lessonCard: {
+    width: '48%',
+    flexGrow: 1,
+    minHeight: 155,
+    borderRadius: 20,
+    padding: 14,
+  },
+  lessonEmoji: {
+    fontSize: 30,
+    marginBottom: 10,
+  },
+  lessonTitle: {
+    color: C.ink,
+    fontSize: 13,
+    fontWeight: '900',
+  },
+  lessonSubtitle: {
+    color: '#6F7085',
+    fontSize: 10,
+    marginTop: 5,
+  },
+  lessonBottom: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: 'auto',
+    paddingTop: 12,
+  },
+  lessonProgress: {
+    color: C.ink,
+    fontSize: 9,
+    fontWeight: '700',
+  },
+  lessonArrow: {
+    color: C.ink,
+    fontSize: 17,
+    fontWeight: '800',
+  },
+  lettersCard: {
+    backgroundColor: C.white,
+    borderRadius: 20,
+    padding: 15,
+    borderWidth: 1,
+    borderColor: C.border,
+    marginBottom: 20,
+  },
+  cardDescription: {
+    color: C.muted,
+    fontSize: 11,
+    marginBottom: 14,
+  },
+  lettersRow: {
+    flexDirection: 'row',
+    gap: 10,
+  },
+  letterChip: {
+    flex: 1,
+    borderRadius: 15,
+    minHeight: 76,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  letterChipText: {
+    fontSize: 21,
+    fontWeight: '900',
+    color: C.ink,
+  },
+  letterBraille: {
+    fontSize: 17,
+    color: C.purple,
+    marginTop: 3,
+  },
+  encouragementCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: C.blue,
+    padding: 15,
+    borderRadius: 18,
+    gap: 12,
+    marginBottom: 10,
+  },
+  encouragementEmoji: {
+    fontSize: 30,
+  },
+  encouragementCopy: {
+    flex: 1,
+  },
+  encouragementTitle: {
+    fontSize: 13,
+    fontWeight: '900',
+    color: C.ink,
+  },
+  encouragementText: {
+    fontSize: 11,
+    color: C.muted,
+    marginTop: 4,
+    lineHeight: 16,
+  },
+  pageEyebrow: {
+    color: C.coral,
+    fontSize: 10,
+    fontWeight: '900',
+    letterSpacing: 1,
+    marginTop: 12,
+  },
+  pageTitle: {
+    color: C.ink,
+    fontSize: 29,
+    fontWeight: '900',
+    marginTop: 7,
+  },
+  pageDescription: {
+    color: C.muted,
+    fontSize: 13,
+    lineHeight: 20,
+    marginTop: 8,
+    marginBottom: 22,
+  },
+  learnHero: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: C.lavender,
+    borderRadius: 21,
+    padding: 16,
+    gap: 13,
+    marginBottom: 24,
+  },
+  learnHeroEmoji: {
+    fontSize: 38,
+  },
+  learnHeroCopy: {
+    flex: 1,
+  },
+  learnHeroTitle: {
+    color: C.ink,
+    fontSize: 14,
+    fontWeight: '900',
+  },
+  learnHeroText: {
+    color: '#68647F',
+    fontSize: 11,
+    lineHeight: 17,
+    marginTop: 5,
+  },
+  alphabetGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 10,
+    marginBottom: 22,
+  },
+  alphabetCard: {
+    width: '30%',
+    flexGrow: 1,
+    minHeight: 110,
+    borderRadius: 17,
+    alignItems: 'center',
+    justifyContent: 'center',
+    position: 'relative',
+    borderWidth: 2,
+    borderColor: 'transparent',
+  },
+  alphabetCardSelected: {
+    borderColor: C.purple,
+  },
+  alphabetLetter: {
+    fontSize: 25,
+    fontWeight: '900',
+    color: C.ink,
+  },
+  alphabetBraille: {
+    color: C.purple,
+    fontSize: 25,
+    marginTop: 2,
+  },
+  completedBadge: {
+    position: 'absolute',
+    right: 7,
+    top: 7,
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    backgroundColor: C.green,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  completedBadgeText: {
+    color: C.white,
+    fontSize: 12,
+    fontWeight: '900',
+  },
+  detailCard: {
+    backgroundColor: C.white,
+    borderRadius: 24,
+    padding: 22,
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: C.border,
+    marginBottom: 20,
+  },
+  detailEyebrow: {
+    color: C.coral,
+    fontSize: 10,
+    fontWeight: '900',
+    letterSpacing: 1,
+  },
+  detailLetter: {
+    color: C.ink,
+    fontSize: 74,
+    fontWeight: '900',
+    marginTop: 8,
+  },
+  brailleCell: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    width: 64,
+    justifyContent: 'flex-start',
+    alignItems: 'center',
+    marginTop: 6,
+  },
+  detailCaption: {
+    color: C.muted,
+    fontSize: 12,
+    marginTop: 13,
+  },
+  dotLegend: {
+    flexDirection: 'row',
+    gap: 7,
+    marginTop: 17,
+    marginBottom: 22,
+  },
+  dotLegendItem: {
+    width: 29,
+    height: 29,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  dotLegendText: {
+    color: C.ink,
+    fontSize: 11,
+    fontWeight: '800',
+  },
+  primaryWideButton: {
+    backgroundColor: C.coral,
+    borderRadius: 14,
+    minHeight: 48,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 18,
+    width: '100%',
+  },
+  practiceHero: {
+    alignItems: 'center',
+    backgroundColor: C.mint,
+    borderRadius: 22,
+    padding: 22,
+    marginBottom: 22,
+  },
+  practiceHeroEmoji: {
+    fontSize: 48,
+  },
+  practiceHeroTitle: {
+    color: C.ink,
+    fontSize: 20,
+    fontWeight: '900',
+    marginTop: 10,
+  },
+  practiceHeroText: {
+    color: '#597B6B',
+    fontSize: 12,
+    lineHeight: 18,
+    textAlign: 'center',
+    marginTop: 7,
+  },
+  quizCard: {
+    backgroundColor: C.white,
+    borderRadius: 23,
+    padding: 18,
+    borderWidth: 1,
+    borderColor: C.border,
+    marginBottom: 20,
+  },
+  quizTopRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  quizLabel: {
+    color: C.purple,
+    fontSize: 10,
+    fontWeight: '900',
+  },
+  quizPoints: {
+    color: '#AA8534',
+    fontSize: 10,
+    fontWeight: '800',
+  },
+  quizQuestion: {
+    color: C.ink,
+    fontSize: 17,
+    lineHeight: 24,
+    fontWeight: '800',
+    marginTop: 18,
+    textAlign: 'center',
+  },
+  quizPattern: {
+    backgroundColor: C.lavender,
+    borderRadius: 18,
+    minHeight: 130,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 17,
+  },
+  answerGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 10,
+    marginTop: 18,
+    marginBottom: 18,
+  },
+  answerButton: {
+    width: '47%',
+    flexGrow: 1,
+    minHeight: 65,
+    borderRadius: 15,
+    backgroundColor: '#F8F5FC',
+    borderWidth: 1,
+    borderColor: '#EDE7F4',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 12,
+  },
+  answerSelected: {
+    borderColor: C.purple,
+    borderWidth: 2,
+  },
+  answerCorrect: {
+    backgroundColor: C.mint,
+    borderColor: C.green,
+  },
+  answerWrong: {
+    backgroundColor: C.coralLight,
+    borderColor: C.coral,
+  },
+  answerLetter: {
+    color: C.ink,
+    fontSize: 22,
+    fontWeight: '900',
+  },
+  answerBraille: {
+    color: C.purple,
+    fontSize: 24,
+  },
+  quizFeedback: {
+    padding: 12,
+    borderRadius: 12,
+    marginBottom: 16,
+  },
+  quizFeedbackText: {
+    color: C.ink,
+    fontSize: 12,
+    fontWeight: '800',
+    textAlign: 'center',
+  },
+  buttonDisabled: {
+    opacity: 0.5,
+  },
+  practiceTip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: C.yellow,
+    borderRadius: 18,
+    padding: 15,
+    gap: 12,
+  },
+  practiceTipEmoji: {
+    fontSize: 27,
+  },
+  profileHero: {
+    backgroundColor: C.lavender,
+    borderRadius: 24,
+    padding: 24,
+    alignItems: 'center',
+    marginTop: 22,
+    marginBottom: 26,
+  },
+  profileAvatar: {
+    width: 95,
+    height: 95,
+    borderRadius: 48,
+    backgroundColor: C.white,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  profileAvatarText: {
+    fontSize: 58,
+  },
+  profileName: {
+    color: C.ink,
+    fontSize: 23,
+    fontWeight: '900',
+    marginTop: 13,
+  },
+  profileSubtitle: {
+    color: '#77718F',
+    fontSize: 12,
+    marginTop: 5,
+  },
+  profileLevel: {
+    backgroundColor: C.yellow,
+    paddingHorizontal: 15,
+    paddingVertical: 9,
+    borderRadius: 15,
+    marginTop: 14,
+  },
+  profileLevelText: {
+    color: C.ink,
+    fontSize: 11,
+    fontWeight: '800',
+  },
+  achievementRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: C.white,
+    borderRadius: 17,
+    padding: 13,
+    borderWidth: 1,
+    borderColor: C.border,
+    marginBottom: 11,
+    gap: 12,
+  },
+  achievementIcon: {
+    width: 47,
+    height: 47,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  achievementEmoji: {
+    fontSize: 24,
+  },
+  achievementCopy: {
+    flex: 1,
+  },
+  achievementTitle: {
+    color: C.ink,
+    fontSize: 13,
+    fontWeight: '900',
+  },
+  achievementDescription: {
+    color: C.muted,
+    fontSize: 10,
+    marginTop: 4,
+  },
+  achievementCount: {
+    color: C.purple,
+    fontSize: 12,
+    fontWeight: '900',
+  },
+  profileNote: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: C.coralLight,
+    borderRadius: 17,
+    padding: 15,
+    gap: 12,
+    marginTop: 12,
+  },
+  profileNoteEmoji: {
+    fontSize: 26,
+  },
+  profileNoteText: {
+    flex: 1,
+    color: '#765B61',
+    fontSize: 12,
+    lineHeight: 18,
+  },
+  footer: {
+    textAlign: 'center',
+    color: C.muted,
+    fontSize: 10,
+    marginTop: 20,
+    marginBottom: 8,
+  },
+  bottomNav: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-around',
+    backgroundColor: C.white,
+    borderTopWidth: 1,
+    borderTopColor: C.border,
+    paddingTop: 8,
+    paddingBottom: 7,
+  },
+  navItem: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 3,
+  },
+  navIconWrap: {
+    width: 43,
+    height: 32,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  navIconWrapActive: {
+    backgroundColor: C.coralLight,
+  },
+  navEmoji: {
+    fontSize: 20,
+  },
+  navLabel: {
+    color: C.muted,
+    fontSize: 10,
+    fontWeight: '600',
+  },
+  navLabelActive: {
+    color: C.coral,
+    fontWeight: '900',
+  },
+  logoutButton: {
+    marginTop: 22,
+    marginBottom: 8,
+    backgroundColor: C.coralLight,
+    borderRadius: 14,
+    paddingVertical: 13,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  logoutButtonText: {
+    color: C.coral,
+    fontSize: 13,
+    fontWeight: '800',
+  },
+});

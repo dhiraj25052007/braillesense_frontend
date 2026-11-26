@@ -1,0 +1,713 @@
+
+import React, { useEffect, useState } from 'react';
+import {
+  SafeAreaView,
+  ScrollView,
+  StatusBar,
+  StyleSheet,
+  Text,
+  View,
+  Pressable,
+} from 'react-native';
+import AuthScreen from './src/screens/AuthScreen';
+import {
+  getMyProfile,
+  type ChildProfile,
+  type UserProfile,
+} from './src/api';
+const C = {
+  bg: '#FFF9F1',
+  ink: '#30334A',
+  muted: '#85879A',
+  coral: '#FF806D',
+  coralLight: '#FFE1D9',
+  lavender: '#E9E2FF',
+  purple: '#7865C8',
+  blue: '#DCEEFF',
+  blueDark: '#477EB8',
+  mint: '#DDF5E9',
+  green: '#3D9B79',
+  yellow: '#FFF0C2',
+  white: '#FFFFFF',
+};
+
+function BrailleDots() {
+  return (
+    <View style={styles.dots}>
+      {[1, 2, 3, 4, 5, 6].map((n) => (
+        <View
+          key={n}
+          style={[
+            styles.dot,
+            n === 2 || n === 5 ? styles.fadedDot : null,
+          ]}
+        />
+      ))}
+    </View>
+  );
+}
+
+function SectionTitle({
+  title,
+  onPress,
+}: {
+  title: string;
+  onPress: () => void;
+}) {
+  return (
+    <View style={styles.sectionHeading}>
+      <Text style={styles.sectionTitle}>{title}</Text>
+      <Pressable onPress={onPress}>
+        <Text style={styles.seeAll}>See all →</Text>
+      </Pressable>
+    </View>
+  );
+}
+
+export default function App() {
+  const [tab, setTab] = useState('Home');
+  const [goalDone, setGoalDone] = useState(false);
+
+  const [authUser, setAuthUser] = useState<UserProfile | null>(null);
+const [authChild, setAuthChild] = useState<ChildProfile | null>(null);
+const [checkingAuth, setCheckingAuth] = useState(true);
+
+useEffect(() => {
+  let active = true;
+
+  getMyProfile()
+    .then((profile) => {
+      if (active) {
+        setAuthUser(profile.user);
+        setAuthChild(profile.child);
+      }
+    })
+    .catch(() => {
+      // No saved login or expired session: show login screen.
+    })
+    .finally(() => {
+      if (active) {
+        setCheckingAuth(false);
+      }
+    });
+
+  return () => {
+    active = false;
+  };
+}, []);
+  return (
+    <SafeAreaView style={styles.safe}>
+<StatusBar barStyle="dark-content"  />
+backgroundColor="#FFF9F1"
+
+
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={styles.content}
+      >
+        {/* Brand header */}
+        <View style={styles.header}>
+          <View style={styles.logo}>
+            <Text style={styles.logoText}>⠿</Text>
+          </View>
+
+          <View style={styles.brand}>
+            <Text style={styles.brandName}>BrailleSense</Text>
+            <Text style={styles.tagline}>Touch • Learn • Shine</Text>
+          </View>
+
+          <View style={styles.streak}>
+            <Text style={{ fontSize: 17 }}>🔥</Text>
+            <Text style={styles.streakText}>7</Text>
+          </View>
+        </View>
+
+        {/* Greeting */}
+        <View style={styles.greetingRow}>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.eyebrow}>YOUR LITTLE LEARNING SPACE</Text>
+            <Text style={styles.greeting}>Hello, Explorer! ✦</Text>
+            <Text style={styles.subtitle}>
+              Ready to discover something new today?
+            </Text>
+          </View>
+
+          <View style={styles.mascot}>
+            <Text style={{ fontSize: 43 }}>🦊</Text>
+          </View>
+        </View>
+
+        {/* Main learning banner */}
+        <View style={styles.hero}>
+          <View style={styles.heroCopy}>
+            <Text style={styles.heroTag}>LET'S LEARN</Text>
+            <Text style={styles.heroTitle}>
+              A world of{'\n'}dots awaits!
+            </Text>
+            <Text style={styles.heroDesc}>
+              Every dot brings you closer to reading Braille.
+            </Text>
+
+            <Pressable
+              style={styles.primaryButton}
+              onPress={() => setTab('Learn')}
+            >
+              <Text style={styles.primaryText}>Start learning</Text>
+              <Text style={styles.primaryArrow}>→</Text>
+            </Pressable>
+          </View>
+
+          <View style={styles.heroArt}>
+            <View style={styles.brailleTile}>
+              <BrailleDots />
+            </View>
+            <Text style={styles.sparkle}>✦</Text>
+            <Text style={styles.heart}>♥</Text>
+            <Text style={styles.brailleCaption}>BRAILLE</Text>
+          </View>
+        </View>
+
+        {/* Progress */}
+        <View style={styles.progressCard}>
+          <View style={styles.progressHeader}>
+            <View>
+              <Text style={styles.progressTitle}>
+                Your learning journey
+              </Text>
+              <Text style={styles.progressSubtitle}>
+                Little steps make big progress!
+              </Text>
+            </View>
+            <View style={styles.plant}>
+              <Text style={{ fontSize: 23 }}>🌱</Text>
+            </View>
+          </View>
+
+          <View style={styles.progressNumbers}>
+            <Text style={styles.progressCount}>
+              3 <Text style={styles.progressOf}>of 5 lessons</Text>
+            </Text>
+            <Text style={styles.percent}>60%</Text>
+          </View>
+
+          <View style={styles.track}>
+            <View style={styles.fill} />
+          </View>
+
+          <View style={styles.progressFooter}>
+            <Text style={styles.progressNote}>
+              ⭐ Keep going, you're doing great!
+            </Text>
+            <Text style={styles.progressNote}>2 to go</Text>
+          </View>
+        </View>
+
+        {/* Learning modules */}
+        <SectionTitle
+          title="What shall we do?"
+          onPress={() => setTab('Learn')}
+        />
+
+        <View style={styles.grid}>
+          <Pressable
+            style={[styles.feature, { backgroundColor: C.lavender }]}
+            onPress={() => setTab('Learn')}
+          >
+            <View style={styles.featureIcon}>
+              <Text style={styles.emoji}>📚</Text>
+            </View>
+            <Text style={styles.featureTitle}>Learn Braille</Text>
+            <Text style={styles.featureDesc}>
+              Explore letters and dots
+            </Text>
+            <Text style={[styles.featureLink, { color: C.purple }]}>
+              Explore lessons ↗
+            </Text>
+            <Text style={styles.cardDots}>⠿</Text>
+          </Pressable>
+
+          <Pressable
+            style={[styles.feature, { backgroundColor: C.blue }]}
+            onPress={() => setTab('Practice')}
+          >
+            <View style={styles.featureIcon}>
+              <Text style={styles.emoji}>🎯</Text>
+            </View>
+            <Text style={styles.featureTitle}>Play & Practice</Text>
+            <Text style={styles.featureDesc}>
+              Try fun mini challenges
+            </Text>
+            <Text style={[styles.featureLink, { color: C.blueDark }]}>
+              Play now ↗
+            </Text>
+            <Text style={styles.cardDots}>⠿</Text>
+          </Pressable>
+
+          <Pressable
+            style={[styles.feature, { backgroundColor: C.mint }]}
+            onPress={() => setTab('Learn')}
+          >
+            <View style={styles.featureIcon}>
+              <Text style={styles.emoji}>🖐️</Text>
+            </View>
+            <Text style={styles.featureTitle}>Touch & Feel</Text>
+            <Text style={styles.featureDesc}>
+              Discover Braille patterns
+            </Text>
+            <Text style={[styles.featureLink, { color: C.green }]}>
+              Discover ↗
+            </Text>
+            <Text style={styles.cardDots}>⠿</Text>
+          </Pressable>
+
+          <Pressable
+            style={[styles.feature, { backgroundColor: C.yellow }]}
+            onPress={() => setTab('Profile')}
+          >
+            <View style={styles.featureIcon}>
+              <Text style={styles.emoji}>🏆</Text>
+            </View>
+            <Text style={styles.featureTitle}>My Rewards</Text>
+            <Text style={styles.featureDesc}>
+              Celebrate every win
+            </Text>
+            <Text style={[styles.featureLink, { color: '#A77B21' }]}>
+              View badges ↗
+            </Text>
+            <Text style={styles.cardDots}>⠿</Text>
+          </Pressable>
+        </View>
+
+        {/* Daily goal */}
+        <SectionTitle
+          title="Today's little goal"
+          onPress={() => setTab('Learn')}
+        />
+
+        <View style={styles.goalCard}>
+          <View style={styles.goalIcon}>
+            <Text style={{ fontSize: 25 }}>💡</Text>
+          </View>
+
+          <View style={styles.goalCopy}>
+            <Text style={styles.goalTitle}>Meet the letter A</Text>
+            <Text style={styles.goalSubtitle}>
+              Learn its Braille dots · About 5 min
+            </Text>
+            <Text style={styles.beginner}>● Beginner friendly</Text>
+          </View>
+
+          <Pressable
+            style={[
+              styles.goalButton,
+              goalDone ? styles.goalButtonDone : null,
+            ]}
+            onPress={() => setGoalDone(!goalDone)}
+          >
+            <Text style={styles.goalButtonText}>
+              {goalDone ? '✓' : '→'}
+            </Text>
+          </Pressable>
+        </View>
+
+        <View style={styles.encouragement}>
+          <Text style={{ color: '#E7B94D' }}>✦ </Text>
+          <Text style={styles.encouragementText}>
+            You are capable of amazing things!
+          </Text>
+          <Text style={{ color: C.coral }}> ♥</Text>
+        </View>
+      </ScrollView>
+
+      {/* Bottom navigation */}
+      <View style={styles.bottomNav}>
+        {[
+          { name: 'Home', icon: '⌂' },
+          { name: 'Learn', icon: '⠿' },
+          { name: 'Practice', icon: '✧' },
+          { name: 'Profile', icon: '☺' },
+        ].map((item) => {
+          const active = tab === item.name;
+
+          return (
+            <Pressable
+              key={item.name}
+              style={styles.navItem}
+              onPress={() => setTab(item.name)}
+              accessibilityRole="button"
+              accessibilityState={{ selected: active }}
+            >
+              <View
+                style={[
+                  styles.navIconWrap,
+                  active ? styles.navActive : null,
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.navIcon,
+                    active ? styles.navIconSelected : null,
+                  ]}
+                >
+                  {item.icon}
+                </Text>
+              </View>
+              <Text
+                style={[
+                  styles.navLabel,
+                  active ? styles.navLabelSelected : null,
+                ]}
+              >
+                {item.name === 'Profile' ? 'My space' : item.name}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </View>
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  safe: { flex: 1, backgroundColor: C.bg },
+  content: { paddingHorizontal: 19, paddingTop: 12, paddingBottom: 22 },
+
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 23,
+  },
+  logo: {
+    width: 44,
+    height: 44,
+    borderRadius: 15,
+    backgroundColor: C.coral,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  logoText: { color: C.white, fontSize: 28, fontWeight: '800' },
+  brand: { marginLeft: 10, flex: 1 },
+  brandName: { color: C.ink, fontSize: 18, fontWeight: '900' },
+  tagline: { color: C.muted, fontSize: 11, marginTop: 2 },
+  streak: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: C.white,
+    borderRadius: 15,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+    gap: 5,
+  },
+  streakText: { color: C.ink, fontWeight: '900', fontSize: 14 },
+
+  greetingRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 22,
+  },
+  eyebrow: {
+    color: C.coral,
+    fontSize: 9,
+    fontWeight: '900',
+    letterSpacing: 1.1,
+    marginBottom: 7,
+  },
+  greeting: {
+    color: C.ink,
+    fontSize: 23,
+    lineHeight: 29,
+    fontWeight: '900',
+  },
+  subtitle: {
+    color: C.muted,
+    fontSize: 12,
+    lineHeight: 18,
+    marginTop: 5,
+    maxWidth: 235,
+  },
+  mascot: {
+    width: 72,
+    height: 72,
+    borderRadius: 26,
+    backgroundColor: '#FFE8B8',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginLeft: 6,
+  },
+
+  hero: {
+    minHeight: 220,
+    backgroundColor: C.coral,
+    borderRadius: 27,
+    padding: 17,
+    flexDirection: 'row',
+    overflow: 'hidden',
+    marginBottom: 18,
+  },
+  heroCopy: { flex: 1.2, justifyContent: 'center', zIndex: 1 },
+  heroTag: {
+    color: C.white,
+    backgroundColor: '#FF9A89',
+    alignSelf: 'flex-start',
+    borderRadius: 8,
+    overflow: 'hidden',
+    paddingHorizontal: 9,
+    paddingVertical: 5,
+    fontSize: 9,
+    fontWeight: '900',
+    letterSpacing: 1,
+    marginBottom: 10,
+  },
+  heroTitle: {
+    color: C.white,
+    fontSize: 25,
+    lineHeight: 29,
+    fontWeight: '900',
+  },
+  heroDesc: {
+    color: '#FFF7F4',
+    fontSize: 11,
+    lineHeight: 16,
+    marginTop: 8,
+  },
+  primaryButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    backgroundColor: C.white,
+    borderRadius: 13,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    marginTop: 14,
+  },
+  primaryText: { color: C.ink, fontSize: 11, fontWeight: '900' },
+  primaryArrow: {
+    color: C.coral,
+    fontSize: 17,
+    marginLeft: 9,
+    fontWeight: '900',
+  },
+  heroArt: {
+    flex: 0.8,
+    alignItems: 'center',
+    justifyContent: 'center',
+    minWidth: 95,
+  },
+  brailleTile: {
+    width: 94,
+    height: 110,
+    borderRadius: 23,
+    backgroundColor: '#FFF8F1',
+    alignItems: 'center',
+    justifyContent: 'center',
+    transform: [{ rotate: '7deg' }],
+  },
+  dots: {
+    width: 38,
+    height: 58,
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'space-between',
+    alignContent: 'space-between',
+  },
+  dot: {
+    width: 13,
+    height: 13,
+    borderRadius: 7,
+    backgroundColor: C.coral,
+    marginVertical: 2,
+  },
+  fadedDot: { opacity: 0.35 },
+  sparkle: {
+    position: 'absolute',
+    top: 9,
+    right: 0,
+    fontSize: 26,
+    color: '#FFEAA8',
+  },
+  heart: {
+    position: 'absolute',
+    bottom: 26,
+    left: -3,
+    fontSize: 23,
+    color: '#F3E8FF',
+  },
+  brailleCaption: {
+    color: C.white,
+    fontSize: 9,
+    fontWeight: '900',
+    letterSpacing: 2,
+    marginTop: 10,
+  },
+
+  progressCard: {
+    backgroundColor: C.white,
+    borderRadius: 22,
+    padding: 16,
+    marginBottom: 27,
+    borderWidth: 1,
+    borderColor: '#F4EDE6',
+  },
+  progressHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  progressTitle: { color: C.ink, fontSize: 15, fontWeight: '900' },
+  progressSubtitle: { color: C.muted, fontSize: 11, marginTop: 4 },
+  plant: {
+    width: 40,
+    height: 40,
+    borderRadius: 14,
+    backgroundColor: C.mint,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  progressNumbers: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginTop: 16,
+    marginBottom: 9,
+  },
+  progressCount: { color: C.ink, fontSize: 14, fontWeight: '900' },
+  progressOf: { color: C.muted, fontSize: 11, fontWeight: '500' },
+  percent: { color: C.green, fontSize: 12, fontWeight: '900' },
+  track: {
+    height: 9,
+    borderRadius: 8,
+    backgroundColor: '#EEF1EC',
+    overflow: 'hidden',
+  },
+  fill: {
+    width: '60%',
+    height: '100%',
+    backgroundColor: '#83D2AF',
+    borderRadius: 8,
+  },
+  progressFooter: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginTop: 10,
+  },
+  progressNote: { color: C.muted, fontSize: 9 },
+
+  sectionHeading: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 13,
+  },
+  sectionTitle: { color: C.ink, fontSize: 18, fontWeight: '900' },
+  seeAll: { color: C.coral, fontSize: 11, fontWeight: '900' },
+  grid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'space-between',
+    marginBottom: 24,
+  },
+  feature: {
+    width: '48.3%',
+    minHeight: 176,
+    borderRadius: 22,
+    padding: 13,
+    marginBottom: 12,
+    overflow: 'hidden',
+  },
+  featureIcon: {
+    width: 43,
+    height: 43,
+    borderRadius: 15,
+    backgroundColor: 'rgba(255,255,255,0.8)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 12,
+  },
+  emoji: { fontSize: 23 },
+  featureTitle: { color: C.ink, fontSize: 13, fontWeight: '900' },
+  featureDesc: {
+    color: '#6E7186',
+    fontSize: 10,
+    lineHeight: 15,
+    marginTop: 5,
+    marginBottom: 10,
+  },
+  featureLink: { fontSize: 10, fontWeight: '900', marginTop: 'auto' },
+  cardDots: {
+    position: 'absolute',
+    right: 8,
+    top: 7,
+    color: '#FFFFFF',
+    fontSize: 25,
+    opacity: 0.8,
+  },
+
+  goalCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: C.white,
+    borderRadius: 21,
+    borderWidth: 1,
+    borderColor: '#F1E8DF',
+    padding: 12,
+  },
+  goalIcon: {
+    width: 49,
+    height: 49,
+    borderRadius: 16,
+    backgroundColor: C.yellow,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  goalCopy: { flex: 1, marginLeft: 11 },
+  goalTitle: { color: C.ink, fontSize: 13, fontWeight: '900' },
+  goalSubtitle: { color: C.muted, fontSize: 9, marginTop: 5 },
+  beginner: { color: C.green, fontSize: 9, fontWeight: '800', marginTop: 7 },
+  goalButton: {
+    width: 35,
+    height: 35,
+    borderRadius: 13,
+    backgroundColor: C.coralLight,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginLeft: 6,
+  },
+  goalButtonDone: { backgroundColor: C.mint },
+  goalButtonText: { color: C.coral, fontSize: 20, fontWeight: '900' },
+  encouragement: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingTop: 22,
+    paddingBottom: 12,
+  },
+  encouragementText: { color: C.muted, fontSize: 10, fontWeight: '700' },
+
+  bottomNav: {
+    flexDirection: 'row',
+    backgroundColor: C.white,
+    borderTopWidth: 1,
+    borderTopColor: '#F1E8DF',
+    paddingTop: 8,
+    paddingBottom: 7,
+    paddingHorizontal: 10,
+    justifyContent: 'space-around',
+  },
+  navItem: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  navIconWrap: {
+    width: 42,
+    height: 31,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  navActive: { backgroundColor: C.coralLight },
+  navIcon: { fontSize: 22, color: '#A0A2B1', fontWeight: '700' },
+  navIconSelected: { color: C.coral },
+  navLabel: {
+    color: '#9698A8',
+    fontSize: 9,
+    fontWeight: '700',
+    marginTop: 3,
+  },
+  navLabelSelected: { color: C.coral },
+});

@@ -1,0 +1,504 @@
+
+import React, { useState } from 'react';
+import {
+  ActivityIndicator,
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  SafeAreaView,
+  ScrollView,
+  StatusBar,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
+
+import { login, registerParent } from '../api';
+import type { ChildProfile, UserProfile } from '../api';
+
+type AuthScreenProps = {
+  onAuthenticated: (
+    user: UserProfile,
+    child: ChildProfile | null,
+  ) => void;
+};
+
+export default function AuthScreen({
+  onAuthenticated,
+}: AuthScreenProps) {
+  const [isRegistering, setIsRegistering] = useState(false);
+  const [parentName, setParentName] = useState('');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [childName, setChildName] = useState('');
+  const [childAge, setChildAge] = useState('8');
+  const [language, setLanguage] = useState<'English' | 'Hindi'>(
+    'English',
+  );
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+
+  const handleSubmit = async () => {
+    setError('');
+    setNotice('');
+
+    if (!email.trim() || !password) {
+      setError('Please enter your email and password.');
+      return;
+    }
+
+    if (isRegistering) {
+      const age = Number(childAge);
+
+      if (!parentName.trim() || !childName.trim()) {
+        setError('Please enter both parent and child names.');
+        return;
+      }
+
+      if (
+        !Number.isInteger(age) ||
+        age < 1 ||
+        age > 18
+      ) {
+        setError('Child age must be between 1 and 18.');
+        return;
+      }
+
+      if (password.length < 8) {
+        setError('Password must contain at least 8 characters.');
+        return;
+      }
+    }
+
+    setBusy(true);
+
+    try {
+      if (isRegistering) {
+        const result = await registerParent({
+          parentName: parentName.trim(),
+          email: email.trim().toLowerCase(),
+          password,
+          childName: childName.trim(),
+          childAge: Number(childAge),
+          preferredLanguage: language,
+        });
+
+        setIsRegistering(false);
+        setPassword('');
+        setNotice(
+          result.message + ' Please log in with your new account.',
+        );
+      } else {
+        const result = await login(
+          email.trim().toLowerCase(),
+          password,
+        );
+
+        onAuthenticated(result.user, result.child);
+      }
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'Unable to connect. Please try again.',
+      );
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <SafeAreaView style={styles.safe}>
+      <StatusBar
+        barStyle="dark-content"
+      />
+        backgroundColor="#FFF9F1"
+
+
+      <KeyboardAvoidingView
+        style={styles.flex}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      >
+        <ScrollView
+          contentContainerStyle={styles.container}
+          keyboardShouldPersistTaps="handled"
+        >
+          <View style={styles.brandRow}>
+            <View style={styles.brandIcon}>
+              <Text style={styles.brandDots}>⠿</Text>
+            </View>
+            <View>
+              <Text style={styles.brandTitle}>BrailleSense</Text>
+              <Text style={styles.brandSubtitle}>
+                Learn by touch, grow with confidence
+              </Text>
+            </View>
+          </View>
+
+          <View style={styles.illustration}>
+            <Text style={styles.illustrationEmoji}>🌈</Text>
+            <View style={styles.dotRow}>
+              {[1, 2, 3, 4, 5, 6].map((dot) => (
+                <View key={dot} style={styles.brailleDot} />
+              ))}
+            </View>
+            <Text style={styles.illustrationText}>
+              Every dot opens a new world!
+            </Text>
+          </View>
+
+          <View style={styles.formCard}>
+            <Text style={styles.heading}>
+              {isRegistering ? 'Create your account' : 'Welcome back!'}
+            </Text>
+
+            <Text style={styles.description}>
+              {isRegistering
+                ? 'Set up a learning space for your child.'
+                : 'Sign in to continue your Braille journey.'}
+            </Text>
+
+            {isRegistering && (
+              <>
+                <Text style={styles.label}>Parent name</Text>
+                <TextInput
+                  style={styles.input}
+                  value={parentName}
+                  onChangeText={setParentName}
+                  placeholder="Enter parent name"
+                  placeholderTextColor="#9999A8"
+                  autoCapitalize="words"
+                  editable={!busy}
+                />
+
+                <Text style={styles.label}>Child name</Text>
+                <TextInput
+                  style={styles.input}
+                  value={childName}
+                  onChangeText={setChildName}
+                  placeholder="Enter child's name"
+                  placeholderTextColor="#9999A8"
+                  autoCapitalize="words"
+                  editable={!busy}
+                />
+
+                <Text style={styles.label}>Child age</Text>
+                <TextInput
+                  style={styles.input}
+                  value={childAge}
+                  onChangeText={setChildAge}
+                  placeholder="Age (1–18)"
+                  placeholderTextColor="#9999A8"
+                  keyboardType="number-pad"
+                  editable={!busy}
+                />
+
+                <Text style={styles.label}>Learning language</Text>
+                <View style={styles.languageRow}>
+                  {(['English', 'Hindi'] as const).map((item) => (
+                    <Pressable
+                      key={item}
+                      onPress={() => setLanguage(item)}
+                      disabled={busy}
+                      style={[
+                        styles.languageButton,
+                        language === item &&
+                          styles.languageButtonSelected,
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.languageText,
+                          language === item &&
+                            styles.languageTextSelected,
+                        ]}
+                      >
+                        {item}
+                      </Text>
+                    </Pressable>
+                  ))}
+                </View>
+              </>
+            )}
+
+            <Text style={styles.label}>Email address</Text>
+            <TextInput
+              style={styles.input}
+              value={email}
+              onChangeText={setEmail}
+              placeholder="you@example.com"
+              placeholderTextColor="#9999A8"
+              keyboardType="email-address"
+              autoCapitalize="none"
+              autoCorrect={false}
+              editable={!busy}
+            />
+
+            <Text style={styles.label}>Password</Text>
+            <TextInput
+              style={styles.input}
+              value={password}
+              onChangeText={setPassword}
+              placeholder={
+                isRegistering
+                  ? 'At least 8 characters'
+                  : 'Enter your password'
+              }
+              placeholderTextColor="#9999A8"
+              secureTextEntry
+              autoCapitalize="none"
+              editable={!busy}
+            />
+
+            {!!error && (
+              <View style={styles.errorBox}>
+                <Text style={styles.errorText}>{error}</Text>
+              </View>
+            )}
+
+            {!!notice && (
+              <View style={styles.noticeBox}>
+                <Text style={styles.noticeText}>{notice}</Text>
+              </View>
+            )}
+
+            <Pressable
+              style={[
+                styles.submitButton,
+                busy && styles.disabledButton,
+              ]}
+              onPress={handleSubmit}
+              disabled={busy}
+            >
+              {busy ? (
+                <ActivityIndicator color="#FFFFFF" />
+              ) : (
+                <Text style={styles.submitText}>
+                  {isRegistering ? 'Create account' : 'Log in'}
+                </Text>
+              )}
+            </Pressable>
+
+            <View style={styles.switchRow}>
+              <Text style={styles.switchText}>
+                {isRegistering
+                  ? 'Already have an account? '
+                  : "Don't have an account? "}
+              </Text>
+
+              <Pressable
+                onPress={() => {
+                  setIsRegistering(!isRegistering);
+                  setError('');
+                  setNotice('');
+                }}
+                disabled={busy}
+              >
+                <Text style={styles.switchLink}>
+                  {isRegistering ? 'Log in' : 'Register'}
+                </Text>
+              </Pressable>
+            </View>
+          </View>
+
+          <Text style={styles.footer}>
+            A brighter learning journey, one dot at a time.
+          </Text>
+        </ScrollView>
+      </KeyboardAvoidingView>
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  safe: {
+    flex: 1,
+    backgroundColor: '#FFF9F1',
+  },
+  flex: {
+    flex: 1,
+  },
+  container: {
+    flexGrow: 1,
+    paddingHorizontal: 22,
+    paddingTop: 20,
+    paddingBottom: 28,
+  },
+  brandRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    marginBottom: 22,
+  },
+  brandIcon: {
+    width: 52,
+    height: 52,
+    borderRadius: 17,
+    backgroundColor: '#FFE1D9',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  brandDots: {
+    fontSize: 32,
+    color: '#FF806D',
+  },
+  brandTitle: {
+    fontSize: 22,
+    fontWeight: '800',
+    color: '#30334A',
+  },
+  brandSubtitle: {
+    fontSize: 11,
+    color: '#85879A',
+    marginTop: 3,
+  },
+  illustration: {
+    alignItems: 'center',
+    backgroundColor: '#E9E2FF',
+    borderRadius: 24,
+    paddingVertical: 18,
+    marginBottom: 22,
+  },
+  illustrationEmoji: {
+    fontSize: 46,
+  },
+  dotRow: {
+    flexDirection: 'row',
+    gap: 8,
+    marginTop: 8,
+    marginBottom: 10,
+  },
+  brailleDot: {
+    width: 11,
+    height: 11,
+    borderRadius: 6,
+    backgroundColor: '#7865C8',
+  },
+  illustrationText: {
+    color: '#51458B',
+    fontWeight: '600',
+    fontSize: 13,
+  },
+  formCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 24,
+    padding: 21,
+    borderWidth: 1,
+    borderColor: '#F0E8DF',
+  },
+  heading: {
+    fontSize: 25,
+    fontWeight: '800',
+    color: '#30334A',
+  },
+  description: {
+    fontSize: 13,
+    color: '#85879A',
+    lineHeight: 19,
+    marginTop: 7,
+    marginBottom: 22,
+  },
+  label: {
+    color: '#30334A',
+    fontWeight: '700',
+    fontSize: 13,
+    marginBottom: 8,
+    marginTop: 12,
+  },
+  input: {
+    minHeight: 49,
+    borderWidth: 1,
+    borderColor: '#E7E3E0',
+    borderRadius: 13,
+    paddingHorizontal: 14,
+    color: '#30334A',
+    backgroundColor: '#FFFCF9',
+    fontSize: 14,
+  },
+  languageRow: {
+    flexDirection: 'row',
+    gap: 10,
+  },
+  languageButton: {
+    flex: 1,
+    borderRadius: 12,
+    paddingVertical: 12,
+    alignItems: 'center',
+    backgroundColor: '#F5F3FA',
+    borderWidth: 1,
+    borderColor: '#E7E3F4',
+  },
+  languageButtonSelected: {
+    backgroundColor: '#E9E2FF',
+    borderColor: '#7865C8',
+  },
+  languageText: {
+    color: '#85879A',
+    fontWeight: '600',
+  },
+  languageTextSelected: {
+    color: '#51458B',
+  },
+  errorBox: {
+    marginTop: 15,
+    padding: 11,
+    backgroundColor: '#FFF0ED',
+    borderRadius: 10,
+  },
+  errorText: {
+    color: '#B64135',
+    fontSize: 12,
+    lineHeight: 18,
+  },
+  noticeBox: {
+    marginTop: 15,
+    padding: 11,
+    backgroundColor: '#DDF5E9',
+    borderRadius: 10,
+  },
+  noticeText: {
+    color: '#267553',
+    fontSize: 12,
+    lineHeight: 18,
+  },
+  submitButton: {
+    minHeight: 51,
+    marginTop: 22,
+    borderRadius: 15,
+    backgroundColor: '#FF806D',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  disabledButton: {
+    opacity: 0.65,
+  },
+  submitText: {
+    color: '#FFFFFF',
+    fontSize: 16,
+    fontWeight: '800',
+  },
+  switchRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginTop: 20,
+  },
+  switchText: {
+    color: '#85879A',
+    fontSize: 12,
+  },
+  switchLink: {
+    color: '#7865C8',
+    fontWeight: '800',
+    fontSize: 12,
+  },
+  footer: {
+    textAlign: 'center',
+    marginTop: 20,
+    color: '#85879A',
+    fontSize: 11,
+  },
+});

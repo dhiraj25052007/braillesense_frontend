@@ -1,0 +1,95 @@
+
+import React, { useEffect, useState } from 'react';
+import {
+  ActivityIndicator,
+  SafeAreaView,
+  StatusBar,
+  StyleSheet,
+  Text,
+} from 'react-native';
+
+import AuthScreen from './src/screens/AuthScreen';
+import HomeScreen from './src/screens/HomeScreen';
+import {
+  getMyProfile,
+  type ChildProfile,
+  type UserProfile,
+} from './src/api';
+
+export default function App() {
+  const [authUser, setAuthUser] = useState<UserProfile | null>(null);
+  const [authChild, setAuthChild] = useState<ChildProfile | null>(null);
+  const [checkingAuth, setCheckingAuth] = useState(true);
+
+  useEffect(() => {
+    let active = true;
+
+    getMyProfile()
+      .then(profile => {
+        if (active) {
+          setAuthUser(profile.user);
+          setAuthChild(profile.child);
+        }
+      })
+      .catch(() => {
+        // No valid saved session: show the login screen.
+      })
+      .finally(() => {
+        if (active) {
+          setCheckingAuth(false);
+        }
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  if (checkingAuth) {
+    return (
+      <SafeAreaView style={styles.loadingScreen}>
+        <StatusBar barStyle="dark-content" />
+        <ActivityIndicator size="large" color="#FF806D" />
+        <Text style={styles.loadingText}>
+          Getting BrailleSense ready...
+        </Text>
+      </SafeAreaView>
+    );
+  }
+
+  if (!authUser) {
+    return (
+      <AuthScreen
+        onAuthenticated={(user, child) => {
+          setAuthUser(user);
+          setAuthChild(child);
+        }}
+      />
+    );
+  }
+
+  return (
+    <HomeScreen
+      user={authUser}
+      child={authChild}
+      onLogout={() => {
+        setAuthUser(null);
+        setAuthChild(null);
+      }}
+    />
+  );
+}
+
+const styles = StyleSheet.create({
+  loadingScreen: {
+    flex: 1,
+    backgroundColor: '#FFF9F1',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  loadingText: {
+    marginTop: 16,
+    fontSize: 16,
+    color: '#30334A',
+  },
+});

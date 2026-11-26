@@ -1,0 +1,161 @@
+
+import AsyncStorage from '@react-native-async-storage/async-storage';
+
+const BASE_URL = 'http://10.15.128.29:5000';
+
+const TOKEN_KEY = 'braillesense_token';
+
+type ApiOptions = {
+  method?: 'GET' | 'POST' | 'PUT';
+  body?: unknown;
+  authenticated?: boolean;
+};
+
+async function request<T>(
+  path: string,
+  options: ApiOptions = {},
+): Promise<T> {
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+  };
+
+  if (options.authenticated) {
+    const token = await AsyncStorage.getItem(TOKEN_KEY);
+
+    if (!token) {
+      throw new Error('Please log in first.');
+    }
+
+    headers.Authorization = `Bearer ${token}`;
+  }
+
+  const response = await fetch(`${BASE_URL}${path}`, {
+    method: options.method ?? 'GET',
+    headers,
+    body: options.body
+      ? JSON.stringify(options.body)
+      : undefined,
+  });
+
+  let data: any = {};
+  try {
+    data = await response.json();
+  } catch {
+    // Non-JSON response (e.g. gateway error or server down)
+  }
+
+  if (!response.ok) {
+    throw new Error(data.message ?? `Request failed with status ${response.status}.`);
+  }
+
+  return data as T;
+}
+
+export type ChildProfile = {
+  id: string;
+  name: string;
+  age: number;
+  preferredLanguage: 'English' | 'Hindi';
+};
+
+export type UserProfile = {
+  id: string;
+  name: string;
+  email: string;
+  role: 'user' | 'admin';
+};
+
+export type LessonItem = {
+  character: string;
+  braillePattern: number[];
+  explanation?: string;
+};
+
+export type Lesson = {
+  _id: string;
+  title: string;
+  description: string;
+  language: 'English' | 'Hindi';
+  category: 'Letters' | 'Numbers' | 'Words' | 'Basics';
+  difficulty: 'Beginner' | 'Intermediate' | 'Advanced';
+  content: LessonItem[];
+  isPublished: boolean;
+};
+
+type LoginResponse = {
+  message: string;
+  token: string;
+  user: UserProfile;
+  child: ChildProfile | null;
+};
+
+export async function login(
+  email: string,
+  password: string,
+): Promise<LoginResponse> {
+  const result = await request<LoginResponse>(
+    '/api/auth/login',
+    {
+      method: 'POST',
+      body: { email, password },
+    },
+  );
+
+  await AsyncStorage.setItem(TOKEN_KEY, result.token);
+  return result;
+}
+
+export async function registerParent(data: {
+  parentName: string;
+  email: string;
+  password: string;
+  childName: string;
+  childAge: number;
+  preferredLanguage: 'English' | 'Hindi';
+}) {
+  return request<{ message: string; user: UserProfile }>(
+    '/api/auth/register',
+    {
+      method: 'POST',
+      body: data,
+    },
+  );
+}
+
+export async function getMyProfile() {
+  return request<{
+    message: string;
+    user: UserProfile;
+    child: ChildProfile | null;
+  }>('/api/auth/me', { authenticated: true });
+}
+
+export async function getMyChild() {
+  return request<{ message: string; child: ChildProfile }>(
+    '/api/children/me',
+    { authenticated: true },
+  );
+}
+
+export async function updateMyChild(
+  updates: Partial<Pick<ChildProfile, 'name' | 'age' | 'preferredLanguage'>>,
+) {
+  return request<{ message: string; child: ChildProfile }>(
+    '/api/children/me',
+    {
+      method: 'PUT',
+      body: updates,
+      authenticated: true,
+    },
+  );
+}
+
+export async function getLessons() {
+  return request<{ lessons: Lesson[] }>('/api/lessons', {
+    authenticated: true,
+  });
+}
+
+export async function logout() {
+  await AsyncStorage.removeItem(TOKEN_KEY);
+}
