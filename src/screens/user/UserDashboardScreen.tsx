@@ -2,18 +2,28 @@ import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { SectionTitle } from '../../components/SectionTitle';
 import { Colors, brailleDotsToUnicode } from '../../constants/theme';
-import type { Lesson, LessonCategory, LessonItem, UserTab } from '../../types';
+import type {
+  LearningDashboard,
+  LearningModuleId,
+  Lesson,
+  LessonCategory,
+  LessonItem,
+  UserTab,
+} from '../../types';
 
 export type UserDashboardScreenProps = {
   lessons: Lesson[];
   completedCount: number;
+  dashboard: LearningDashboard | null;
+  dashboardError: string;
   onNavigateTab: (tab: UserTab) => void;
   onSelectCharacter?: (char: string) => void;
   onSelectLessonId?: (id: string) => void;
 };
 
 const CATEGORIES: {
-  category: LessonCategory;
+  category: LessonCategory | null;
+  moduleId: LearningModuleId;
   title: string;
   subtitle: string;
   emoji: string;
@@ -21,6 +31,7 @@ const CATEGORIES: {
 }[] = [
   {
     category: 'Letters',
+    moduleId: 'alphabets',
     title: 'Meet the Letters',
     subtitle: 'Learn A to Z',
     emoji: '🔤',
@@ -28,6 +39,7 @@ const CATEGORIES: {
   },
   {
     category: 'Numbers',
+    moduleId: 'numbers',
     title: 'Number Explorer',
     subtitle: 'Discover 0 to 9',
     emoji: '🔢',
@@ -35,15 +47,17 @@ const CATEGORIES: {
   },
   {
     category: 'Words',
+    moduleId: 'small_words',
     title: 'Little Words',
     subtitle: 'Read your first words',
     emoji: '📖',
     color: Colors.mint,
   },
   {
-    category: 'Basics',
-    title: 'Braille Basics',
-    subtitle: 'Understand six dots',
+    category: null,
+    moduleId: 'prologue',
+    title: 'Prologue',
+    subtitle: 'Get to know the Braille cell',
     emoji: '🟠',
     color: Colors.yellowLight,
   },
@@ -52,12 +66,12 @@ const CATEGORIES: {
 export function UserDashboardScreen({
   lessons,
   completedCount,
+  dashboard,
+  dashboardError,
   onNavigateTab,
   onSelectCharacter,
   onSelectLessonId,
 }: UserDashboardScreenProps) {
-  const [goalDone, setGoalDone] = React.useState(false);
-
   // Extract all characters from published lessons
   const allItems: LessonItem[] = lessons.flatMap((l) => l.content ?? []);
   const recentItems = allItems.slice(0, 4);
@@ -65,27 +79,13 @@ export function UserDashboardScreen({
   // First item for today's mini goal
   const firstItem = allItems[0];
   const goalChar = firstItem?.character || 'A';
+  const goalPercentage = dashboard?.goalCompletionPercentage ?? 0;
+  const minutesLearned = dashboard
+    ? Math.floor(dashboard.todayLearningSeconds / 60)
+    : null;
 
   return (
     <>
-      {/* Top Header */}
-      <View style={styles.topBar}>
-        <View style={styles.brandRow}>
-          <View style={styles.brandIcon}>
-            <Text style={styles.brandIconText}>⠿</Text>
-          </View>
-          <View>
-            <Text style={styles.brandName}>BrailleSense</Text>
-            <Text style={styles.brandTagline}>Learn by touch!</Text>
-          </View>
-        </View>
-
-        <View style={styles.streakPill}>
-          <Text style={styles.streakEmoji}>🔥</Text>
-          <Text style={styles.streakText}>3 days</Text>
-        </View>
-      </View>
-
       {/* Welcome Hero Card */}
       <View style={styles.welcomeCard}>
         <View style={styles.welcomeCopy}>
@@ -120,9 +120,11 @@ export function UserDashboardScreen({
       {/* Stats Row */}
       <View style={styles.statsRow}>
         <View style={[styles.statCard, { backgroundColor: Colors.purpleLight }]}>
-          <Text style={styles.statEmoji}>⭐</Text>
-          <Text style={styles.statNumber}>{completedCount * 10}</Text>
-          <Text style={styles.statLabel}>Stars earned</Text>
+          <Text style={styles.statEmoji}>⏱️</Text>
+          <Text style={styles.statNumber}>
+            {minutesLearned === null ? '—' : minutesLearned}
+          </Text>
+          <Text style={styles.statLabel}>Minutes today</Text>
         </View>
 
         <View style={[styles.statCard, { backgroundColor: Colors.mint }]}>
@@ -133,10 +135,20 @@ export function UserDashboardScreen({
 
         <View style={[styles.statCard, { backgroundColor: Colors.yellowLight }]}>
           <Text style={styles.statEmoji}>🎯</Text>
-          <Text style={styles.statNumber}>{goalDone ? '100%' : '60%'}</Text>
-          <Text style={styles.statLabel}>Daily goal</Text>
+          <Text style={styles.statNumber}>
+            {dashboard ? `${dashboard.goalCompletionPercentage}%` : '—'}
+          </Text>
+          <Text style={styles.statLabel}>Goal today</Text>
         </View>
       </View>
+
+      {!!dashboardError && (
+        <View style={styles.dashboardError}>
+          <Text style={styles.dashboardErrorText}>
+            Dashboard statistics are unavailable: {dashboardError}
+          </Text>
+        </View>
+      )}
 
       {/* Daily Goal */}
       <SectionTitle
@@ -151,28 +163,34 @@ export function UserDashboardScreen({
         </View>
 
         <View style={styles.goalContent}>
-          <Text style={styles.goalEyebrow}>TODAY'S MINI GOAL</Text>
-          <Text style={styles.goalTitle}>Meet character {goalChar}</Text>
+          <Text style={styles.goalEyebrow}>TODAY'S LEARNING GOAL</Text>
+          <Text style={styles.goalTitle}>
+            {minutesLearned === null
+              ? 'Learning time unavailable'
+              : `${minutesLearned} of ${dashboard?.dailyGoalMinutes ?? '—'} minutes`}
+          </Text>
           <Text style={styles.goalDescription}>
-            {goalDone
-              ? 'Amazing! You completed your goal.'
-              : 'Learn one character and earn 10 stars.'}
+            {dashboard?.goalCompletionPercentage === 100
+              ? 'Amazing! You completed today’s goal.'
+              : `${dashboard?.remainingMinutes ?? '—'} minutes remaining. Try a short lesson.`}
           </Text>
           <View style={styles.progressTrack}>
             <View
               style={[
                 styles.progressFill,
-                goalDone ? styles.progressFillDone : styles.progressFillPending,
+                { width: `${goalPercentage}%` },
               ]}
             />
           </View>
         </View>
 
         <Pressable
-          style={[styles.goalAction, goalDone && styles.goalActionDone]}
-          onPress={() => setGoalDone(!goalDone)}
+          style={styles.goalAction}
+          onPress={() => onNavigateTab('Learn')}
+          accessibilityRole="button"
+          accessibilityLabel={`Start learning${goalChar ? `, next item ${goalChar}` : ''}`}
         >
-          <Text style={styles.goalActionText}>{goalDone ? '✓' : '→'}</Text>
+          <Text style={styles.goalActionText}>→</Text>
         </Pressable>
       </View>
 
@@ -186,20 +204,31 @@ export function UserDashboardScreen({
       <View style={styles.lessonGrid}>
         {CATEGORIES.map((catItem) => {
           // Count published lessons matching this category
-          const matchingLessons = lessons.filter(
-            (l) => l.category === catItem.category,
+          const matchingLessons = catItem.category
+            ? lessons.filter((l) => l.category === catItem.category)
+            : [];
+          const moduleStatus = dashboard?.learningProgress.modules.find(
+            (status) => status.id === catItem.moduleId,
           );
-          const progressText =
-            matchingLessons.length > 0
-              ? `${matchingLessons.length} ${
-                  matchingLessons.length === 1 ? 'lesson' : 'lessons'
-                } ready`
-              : 'Start learning';
+          const progressText = moduleStatus
+            ? !moduleStatus.unlocked
+              ? 'Locked until Prologue is complete'
+              : moduleStatus.completed
+                ? 'Module completed'
+                : matchingLessons.length > 0
+                  ? `${matchingLessons.length} ${
+                      matchingLessons.length === 1 ? 'lesson' : 'lessons'
+                    } ready`
+                  : 'Ready to explore'
+            : dashboard
+              ? 'Progress unavailable'
+              : 'Loading progress';
 
           return (
             <Pressable
               key={catItem.title}
               style={[styles.lessonCard, { backgroundColor: catItem.color }]}
+              disabled={moduleStatus ? !moduleStatus.unlocked : false}
               onPress={() => {
                 if (matchingLessons.length > 0) {
                   onSelectLessonId?.(matchingLessons[0]._id);
@@ -618,5 +647,16 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: Colors.muted,
     marginTop: 2,
+  },
+  dashboardError: {
+    backgroundColor: Colors.dangerLight,
+    borderRadius: 10,
+    padding: 10,
+    marginBottom: 12,
+  },
+  dashboardErrorText: {
+    color: Colors.danger,
+    fontSize: 12,
+    lineHeight: 17,
   },
 });

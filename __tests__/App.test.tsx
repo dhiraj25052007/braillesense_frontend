@@ -27,6 +27,30 @@ jest.mock('../src/api', () => ({
     completedItems: [],
     completedAlphabets: [],
     completedNumbers: [],
+    completedModules: [],
+    unlockedModules: ['prologue'],
+    modules: [{ id: 'prologue', completed: false, unlocked: true }],
+  }),
+  getLearningDashboard: jest.fn().mockResolvedValue({
+    dashboard: {
+      localDate: '2025-03-01',
+      timezone: 'UTC',
+      todayLearningSeconds: 0,
+      todayLearningMinutes: 0,
+      dailyGoalMinutes: 15,
+      remainingSeconds: 900,
+      remainingMinutes: 15,
+      goalCompletionPercentage: 0,
+      currentStreak: 0,
+      longestStreak: 0,
+      lastActivityDate: null,
+      learningProgress: {
+        completedItems: [],
+        completedModules: [],
+        unlockedModules: ['prologue'],
+        modules: [{ id: 'prologue', completed: false, unlocked: true }],
+      },
+    },
   }),
   toggleChildProgress: jest.fn().mockResolvedValue({
     message: 'Progress updated',
@@ -57,6 +81,14 @@ import App from '../App';
 import * as api from '../src/api';
 
 jest.setTimeout(20000);
+const activeRenderers = new Set<ReactTestRenderer.ReactTestRenderer>();
+
+afterEach(async () => {
+  await ReactTestRenderer.act(async () => {
+    activeRenderers.forEach(renderer => renderer.unmount());
+  });
+  activeRenderers.clear();
+});
 
 test('renders AuthScreen when not authenticated', async () => {
   (api.getMyProfile as jest.Mock).mockRejectedValueOnce(new Error('No session'));
@@ -64,6 +96,7 @@ test('renders AuthScreen when not authenticated', async () => {
   let renderer: ReactTestRenderer.ReactTestRenderer | undefined;
   await ReactTestRenderer.act(async () => {
     renderer = ReactTestRenderer.create(<App />);
+    activeRenderers.add(renderer);
   });
 
   const text = JSON.stringify(renderer?.toJSON());
@@ -85,6 +118,7 @@ test('renders AdminScreen when authenticated user has admin role', async () => {
   let renderer: ReactTestRenderer.ReactTestRenderer | undefined;
   await ReactTestRenderer.act(async () => {
     renderer = ReactTestRenderer.create(<App />);
+    activeRenderers.add(renderer);
   });
 
   const text = JSON.stringify(renderer?.toJSON());
@@ -100,6 +134,11 @@ test('renders HomeScreen when authenticated user has user role', async () => {
       name: 'Parent User',
       email: 'parent@example.com',
       role: 'user',
+      preferredLanguage: 'English',
+      learnerAge: 8,
+      dailyGoalMinutes: 15,
+      previousLearningExperience: 'beginner',
+      onboardingCompleted: true,
     },
     child: {
       id: 'child-id-789',
@@ -125,11 +164,45 @@ test('renders HomeScreen when authenticated user has user role', async () => {
   let renderer: ReactTestRenderer.ReactTestRenderer | undefined;
   await ReactTestRenderer.act(async () => {
     renderer = ReactTestRenderer.create(<App />);
+    activeRenderers.add(renderer);
   });
 
   const text = JSON.stringify(renderer?.toJSON());
   expect(text).toContain('Hello, little star');
   expect(text).toContain('Meet the Letters');
+});
+
+test('shows onboarding before Home for an incomplete parent profile', async () => {
+  (api.getMyProfile as jest.Mock).mockResolvedValueOnce({
+    message: 'Success',
+    user: {
+      id: 'user-id-onboarding',
+      name: 'Parent User',
+      email: 'parent@example.com',
+      role: 'user',
+      preferredLanguage: 'Marathi',
+      learnerAge: 8,
+      dailyGoalMinutes: 15,
+      previousLearningExperience: 'beginner',
+      onboardingCompleted: false,
+    },
+    child: {
+      id: 'child-id-onboarding',
+      name: 'Sammy',
+      age: 8,
+      preferredLanguage: 'Marathi',
+    },
+  });
+
+  let renderer: ReactTestRenderer.ReactTestRenderer | undefined;
+  await ReactTestRenderer.act(async () => {
+    renderer = ReactTestRenderer.create(<App />);
+    activeRenderers.add(renderer);
+  });
+
+  const text = JSON.stringify(renderer?.toJSON());
+  expect(text).toContain('Choose a language');
+  expect(text).not.toContain('Hello, little star');
 });
 
 test('safely restricts access when user has an unknown role', async () => {
@@ -147,6 +220,7 @@ test('safely restricts access when user has an unknown role', async () => {
   let renderer: ReactTestRenderer.ReactTestRenderer | undefined;
   await ReactTestRenderer.act(async () => {
     renderer = ReactTestRenderer.create(<App />);
+    activeRenderers.add(renderer);
   });
 
   const text = JSON.stringify(renderer?.toJSON());

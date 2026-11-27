@@ -1,6 +1,8 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-const BASE_URL = 'http://10.15.128.29:5000';
+// Keep localhost for Android USB development; forward the port with
+// `adb reverse tcp:5000 tcp:5000` while the device is connected.
+const BASE_URL = 'http://localhost:5000';
 
 const TOKEN_KEY = 'braillesense_token';
 
@@ -71,6 +73,12 @@ import type {
   TestAttemptHistoryItem,
   PersonalizedPracticeStatus,
   PersonalizedPracticeResponse,
+  OnboardingPreferences,
+  ChildProgress,
+  LearningDashboard,
+  LearningSessionInput,
+  LearningModuleId,
+  LearningModuleStatus,
 } from './types';
 
 export type {
@@ -94,6 +102,12 @@ export type {
   TestAttemptHistoryItem,
   PersonalizedPracticeStatus,
   PersonalizedPracticeResponse,
+  OnboardingPreferences,
+  ChildProgress,
+  LearningDashboard,
+  LearningSessionInput,
+  LearningModuleId,
+  LearningModuleStatus,
 };
 
 type LoginResponse = {
@@ -125,7 +139,7 @@ export async function registerParent(data: {
   password: string;
   childName: string;
   childAge: number;
-  preferredLanguage: 'English' | 'Hindi';
+  preferredLanguage: 'English' | 'Hindi' | 'Marathi';
 }) {
   return request<{ message: string; user: UserProfile }>(
     '/api/auth/register',
@@ -165,13 +179,40 @@ export async function updateMyChild(
 }
 
 export async function getChildProgress() {
+  return request<ChildProgress>('/api/children/me/progress', {
+    authenticated: true,
+  });
+}
+
+export async function markChildProgressComplete(itemIdentifier: string) {
   return request<{
-    childId: string;
-    childName: string;
+    message: string;
+    itemIdentifier: string;
+    isCompleted: boolean;
     completedItems: string[];
-    completedAlphabets: string[];
-    completedNumbers: string[];
-  }>('/api/children/me/progress', {
+    prologueCompleted: boolean;
+    completedModules: LearningModuleId[];
+    unlockedModules: LearningModuleId[];
+    modules: LearningModuleStatus[];
+  }>('/api/children/me/progress/complete', {
+    method: 'POST',
+    body: { itemIdentifier },
+    authenticated: true,
+  });
+}
+
+export async function completeLearningModule(moduleId: LearningModuleId) {
+  return request<{
+    message: string;
+    progress: {
+      prologueCompleted: boolean;
+      completedModules: LearningModuleId[];
+      unlockedModules: LearningModuleId[];
+      modules: LearningModuleStatus[];
+    };
+  }>('/api/children/me/progress/modules/complete', {
+    method: 'POST',
+    body: { moduleId },
     authenticated: true,
   });
 }
@@ -187,6 +228,40 @@ export async function toggleChildProgress(itemIdentifier: string) {
   }>('/api/children/me/progress/toggle', {
     method: 'POST',
     body: { itemIdentifier },
+    authenticated: true,
+  });
+}
+
+export async function updateOnboarding(
+  updates: Partial<OnboardingPreferences> & {
+    onboardingCompleted?: boolean;
+  },
+) {
+  return request<{ message: string; user: UserProfile }>(
+    '/api/auth/onboarding',
+    {
+      method: 'PATCH',
+      body: updates,
+      authenticated: true,
+    },
+  );
+}
+
+export async function getLearningDashboard(timezone: string) {
+  return request<{ dashboard: LearningDashboard }>(
+    `/api/children/me/dashboard?timezone=${encodeURIComponent(timezone)}`,
+    { authenticated: true },
+  );
+}
+
+export async function submitLearningSession(session: LearningSessionInput) {
+  return request<{
+    message: string;
+    duplicate: boolean;
+    session: LearningSessionInput & { _id: string };
+  }>('/api/children/me/sessions', {
+    method: 'POST',
+    body: session,
     authenticated: true,
   });
 }

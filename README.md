@@ -4,6 +4,20 @@ This is a new [**React Native**](https://reactnative.dev) project, bootstrapped 
 
 > **Note**: Make sure you have completed the [Set Up Your Environment](https://reactnative.dev/docs/set-up-your-environment) guide before proceeding.
 
+## Connect a USB Android device to the local backend
+
+The app's API base URL is `http://localhost:5000`. For a physical Android
+device connected over USB, start the backend on port 5000 and forward that
+port from the device to the development computer:
+
+```sh
+adb reverse tcp:5000 tcp:5000
+adb reverse --list
+```
+
+Run the reverse command again after reconnecting or restarting the device. This
+keeps the existing localhost API configuration and avoids requiring a LAN IP.
+
 ## Step 1: Start Metro
 
 First, you will need to run **Metro**, the JavaScript build tool for React Native.

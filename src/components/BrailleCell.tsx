@@ -28,7 +28,7 @@ function SingleBrailleCell({
 
   return (
     <View style={styles.brailleCell}>
-      {[1, 2, 3, 4, 5, 6].map((dot) => (
+      {[1, 4, 2, 5, 3, 6].map((dot) => (
         <View
           key={dot}
           style={[
@@ -127,7 +127,7 @@ export function BrailleMiniCell({
 
   return (
     <View style={styles.brailleGrid}>
-      {[1, 2, 3, 4, 5, 6].map((dot) => (
+      {[1, 4, 2, 5, 3, 6].map((dot) => (
         <View
           key={dot}
           style={[

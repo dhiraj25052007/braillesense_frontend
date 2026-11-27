@@ -15,17 +15,25 @@ import {
 import AuthScreen from './src/screens/AuthScreen';
 import HomeScreen from './src/screens/HomeScreen';
 import AdminScreen from './src/screens/AdminScreen';
+import { OnboardingScreen } from './src/screens/OnboardingScreen';
 import {
   getMyProfile,
   logout,
   type ChildProfile,
   type UserProfile,
 } from './src/api';
+import { saveVoiceLanguage } from './src/services/voiceService';
 
 function AppContent() {
   const [authUser, setAuthUser] = useState<UserProfile | null>(null);
   const [authChild, setAuthChild] = useState<ChildProfile | null>(null);
   const [checkingAuth, setCheckingAuth] = useState(true);
+
+  useEffect(() => {
+    if (authUser?.role === 'user') {
+      saveVoiceLanguage(authUser.preferredLanguage);
+    }
+  }, [authUser]);
 
   useEffect(() => {
     let active = true;
@@ -96,10 +104,21 @@ function AppContent() {
 
   // 2. User / Parent Interface
   if (authUser.role === 'user') {
+    if (!authUser.onboardingCompleted) {
+      return (
+        <OnboardingScreen
+          user={authUser}
+          childName={authChild?.name}
+          onComplete={setAuthUser}
+        />
+      );
+    }
+
     return (
       <HomeScreen
         user={authUser}
         child={authChild}
+        onUserUpdated={setAuthUser}
         onLogout={handleLogout}
       />
     );

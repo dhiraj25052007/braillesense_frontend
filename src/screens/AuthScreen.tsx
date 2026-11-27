@@ -15,6 +15,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { login, registerParent } from '../api';
 import type { ChildProfile, UserProfile } from '../api';
+import type { PreferredLanguage } from '../types';
 
 type AuthScreenProps = {
   onAuthenticated: (
@@ -32,7 +33,7 @@ export default function AuthScreen({
   const [password, setPassword] = useState('');
   const [childName, setChildName] = useState('');
   const [childAge, setChildAge] = useState('8');
-  const [language, setLanguage] = useState<'English' | 'Hindi'>('English');
+  const [language, setLanguage] = useState<PreferredLanguage>('English');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -210,7 +211,7 @@ export default function AuthScreen({
 
                   <Text style={styles.label}>Learning language</Text>
                   <View style={styles.languageRow}>
-                    {(['English', 'Hindi'] as const).map((item) => (
+                    {(['English', 'Hindi', 'Marathi'] as const).map((item) => (
                       <Pressable
                         key={item}
                         onPress={() => setLanguage(item)}

@@ -18,16 +18,11 @@ import {
 import { BrailleCell } from '../../components/BrailleCell';
 import { SectionTitle } from '../../components/SectionTitle';
 import { Colors } from '../../constants/theme';
-import { useStt } from '../../hooks/useStt';
+import { useQuizVoice } from '../../hooks/useQuizVoice';
 import {
-  getSavedVoiceLanguage,
-  matchSpokenAnswerToOption,
-  saveVoiceLanguage,
   speak,
-  speakTestFeedback,
   speakTestResult,
   stopSpeaking,
-  VoiceLanguage,
 } from '../../services/voiceService';
 import type {
   Lesson,
@@ -44,14 +39,17 @@ export type PracticeScreenProps = {
   lessons?: Lesson[];
   completedItems?: string[];
   onNavigateTab?: (tab: UserTab) => void;
+  onLearningActivityChange?: (active: boolean) => void;
+  onLearningInteraction?: () => void;
 };
 
 type ScreenView = 'list' | 'taking' | 'result' | 'history';
 
 export function PracticeScreen({
-  lessons,
   completedItems,
   onNavigateTab,
+  onLearningActivityChange,
+  onLearningInteraction,
 }: PracticeScreenProps) {
   const [view, setView] = useState<ScreenView>('list');
 
@@ -73,10 +71,6 @@ export function PracticeScreen({
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState('');
 
-  // Voice Answer State
-  const [voiceAnswerFeedback, setVoiceAnswerFeedback] = useState<string>('');
-  const [voiceAnswerSuccess, setVoiceAnswerSuccess] = useState<boolean>(true);
-
   // Submission result & review state
   const [submissionResponse, setSubmissionResponse] =
     useState<SubmitTestResponse | null>(null);
@@ -93,6 +87,21 @@ export function PracticeScreen({
   const [generatingCategory, setGeneratingCategory] = useState<
     'Letters' | 'Numbers' | 'Combined' | null
   >(null);
+
+  useEffect(() => {
+    const active = view === 'taking' && !!activeTest && !loadingActiveTest;
+    onLearningActivityChange?.(active);
+    if (active) {
+      onLearningInteraction?.();
+    }
+    return () => onLearningActivityChange?.(false);
+  }, [
+    view,
+    activeTest,
+    loadingActiveTest,
+    onLearningActivityChange,
+    onLearningInteraction,
+  ]);
 
   const isMountedRef = useRef(true);
   useEffect(() => {
@@ -233,6 +242,37 @@ export function PracticeScreen({
     }
   };
 
+  const currentActiveQuestion = activeTest?.questions?.[currentQuestionIndex];
+
+  const handleVoiceOptionMatched = useCallback(
+    (questionId: string, optionId: string) => {
+      onLearningActivityChange?.(true);
+      setSelectedAnswers((prev) => ({
+        ...prev,
+        [questionId]: optionId,
+      }));
+    },
+    [onLearningActivityChange],
+  );
+
+  // Shared voice recognition, option matching, and feedback hook
+  const {
+    voiceLanguage,
+    handleToggleVoiceLanguage,
+    voiceAnswerFeedback,
+    setVoiceAnswerFeedback,
+    voiceAnswerSuccess,
+    isListeningAnswer,
+    startListeningAnswer,
+    stopListeningAnswer,
+    voiceError,
+    sttAvailable,
+  } = useQuizVoice({
+    currentQuestion: currentActiveQuestion,
+    onOptionMatched: handleVoiceOptionMatched,
+    speakOnMatch: true,
+  });
+
   // 1. Manual Option Selection (updates shared selectedAnswers)
   const handleSelectOption = (questionId: string, optionId: string) => {
     setSelectedAnswers((prev) => ({
@@ -241,92 +281,6 @@ export function PracticeScreen({
     }));
     setVoiceAnswerFeedback('');
   };
-
-  // Voice language preference state ('English' | 'Hindi' | 'Marathi') - strictly for voice features
-  const [voiceLanguage, setVoiceLanguage] = useState<VoiceLanguage>('English');
-
-  useEffect(() => {
-    getSavedVoiceLanguage().then((saved) => {
-      if (saved) setVoiceLanguage(saved);
-    });
-  }, []);
-
-  const handleToggleVoiceLanguage = useCallback(async () => {
-    const nextLang: VoiceLanguage =
-      voiceLanguage === 'English'
-        ? 'Hindi'
-        : voiceLanguage === 'Hindi'
-        ? 'Marathi'
-        : 'English';
-    setVoiceLanguage(nextLang);
-    await saveVoiceLanguage(nextLang);
-  }, [voiceLanguage]);
-
-  // 2. Voice Answer Recognition handler (updates shared selectedAnswers)
-  const handleSpokenSpeechResult = useCallback(
-    async (spokenRaw: string) => {
-      if (!activeTest || !activeTest.questions) return;
-      const currentQ = activeTest.questions[currentQuestionIndex];
-      if (!currentQ) return;
-
-      const match = matchSpokenAnswerToOption(spokenRaw, currentQ.options);
-
-      if (match) {
-        // Automatically select the option in the shared state
-        setSelectedAnswers((prev) => ({
-          ...prev,
-          [currentQ._id]: match.optionId,
-        }));
-        setVoiceAnswerSuccess(true);
-        setVoiceAnswerFeedback(
-          voiceLanguage === 'Marathi'
-            ? `ऐकले: "${spokenRaw}". निवडलेला पर्याय: "${match.matchedLabel}".`
-            : voiceLanguage === 'Hindi'
-            ? `सुना गया: "${spokenRaw}"। चुना गया विकल्प: "${match.matchedLabel}"।`
-            : `I heard "${spokenRaw}". Selected option: "${match.matchedLabel}".`,
-        );
-
-        // Child-friendly spoken feedback in selected voice language
-        const spokenMsg =
-          voiceLanguage === 'Marathi'
-            ? `मी ऐकले ${match.matchedLabel}. तुमचे उत्तर निवडले आहे.`
-            : voiceLanguage === 'Hindi'
-            ? `मैंने सुना ${match.matchedLabel}। आपका उत्तर चुन लिया गया है।`
-            : `I heard ${match.matchedLabel}. Your answer has been selected.`;
-        await speakTestFeedback(spokenMsg, voiceLanguage);
-      } else {
-        // Not matched or unclear: ask child to repeat
-        setVoiceAnswerSuccess(false);
-        setVoiceAnswerFeedback(
-          voiceLanguage === 'Marathi'
-            ? `ऐकले: "${spokenRaw}", पण पर्याय जुळला नाही. कृपया पुन्हा बोला.`
-            : voiceLanguage === 'Hindi'
-            ? `सुना गया: "${spokenRaw}", लेकिन कोई विकल्प मेल नहीं खाया। कृपया दोबारा बोलें।`
-            : `Heard "${spokenRaw}", but it did not match an option. Please repeat.`,
-        );
-
-        const repeatMsg =
-          voiceLanguage === 'Marathi'
-            ? 'कृपया तुमचे उत्तर पुन्हा सांगा.'
-            : voiceLanguage === 'Hindi'
-            ? 'कृपया अपना उत्तर दोहराएं।'
-            : 'Please repeat your answer.';
-        await speakTestFeedback(repeatMsg, voiceLanguage);
-      }
-    },
-    [activeTest, currentQuestionIndex, voiceLanguage],
-  );
-
-  const {
-    listening: isListeningAnswer,
-    startListening: startListeningAnswer,
-    stopListening: stopListeningAnswer,
-    sttError: voiceError,
-    available: sttAvailable,
-  } = useStt({
-    language: voiceLanguage,
-    onResult: (text) => handleSpokenSpeechResult(text),
-  });
 
   // Submit test
   const executeSubmission = async () => {
@@ -551,7 +505,11 @@ export function PracticeScreen({
                   {isListeningAnswer ? '🔴' : '🎙️'}
                 </Text>
                 <Text style={styles.voiceAnswerBtnText}>
-                  {isListeningAnswer ? 'Listening...' : 'Answer by Voice'}
+                  {isListeningAnswer
+                    ? 'Listening...'
+                    : sttAvailable
+                      ? 'Answer by Voice'
+                      : 'Voice unavailable'}
                 </Text>
               </Pressable>
             </View>

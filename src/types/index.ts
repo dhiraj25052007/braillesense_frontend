@@ -2,15 +2,86 @@ export type ChildProfile = {
   id: string;
   name: string;
   age: number;
-  preferredLanguage: 'English' | 'Hindi';
+  preferredLanguage: 'English' | 'Hindi' | 'Marathi';
   completedItems?: string[];
 };
+
+export type PreferredLanguage = 'English' | 'Hindi' | 'Marathi';
+export type DailyGoalMinutes = 5 | 10 | 15 | 20 | 30;
+export type LearningExperience =
+  | 'beginner'
+  | 'some familiarity'
+  | 'knows basics'
+  | 'learned previously';
 
 export type UserProfile = {
   id: string;
   name: string;
   email: string;
   role: 'user' | 'admin';
+  preferredLanguage: PreferredLanguage;
+  learnerAge: number | null;
+  dailyGoalMinutes: DailyGoalMinutes;
+  previousLearningExperience: LearningExperience;
+  onboardingCompleted: boolean;
+};
+
+export type OnboardingPreferences = Pick<
+  UserProfile,
+  | 'preferredLanguage'
+  | 'learnerAge'
+  | 'dailyGoalMinutes'
+  | 'previousLearningExperience'
+>;
+
+export type LearningModuleId =
+  | 'prologue'
+  | 'alphabets'
+  | 'numbers'
+  | 'small_words'
+  | 'math_symbols'
+  | 'punctuation'
+  | 'grade2_words';
+
+export type LearningModuleStatus = {
+  id: LearningModuleId;
+  completed: boolean;
+  unlocked: boolean;
+};
+
+export type ChildProgress = {
+  childId: string;
+  childName: string;
+  completedItems: string[];
+  completedAlphabets: string[];
+  completedNumbers: string[];
+  completedModules: LearningModuleId[];
+  unlockedModules: LearningModuleId[];
+  modules: LearningModuleStatus[];
+};
+
+export type LearningDashboard = {
+  localDate: string;
+  timezone: string;
+  todayLearningSeconds: number;
+  todayLearningMinutes: number;
+  dailyGoalMinutes: DailyGoalMinutes;
+  remainingSeconds: number;
+  remainingMinutes: number;
+  goalCompletionPercentage: number;
+  currentStreak: number;
+  longestStreak: number;
+  lastActivityDate: string | null;
+  learningProgress: Omit<ChildProgress, 'childId' | 'childName' | 'completedAlphabets' | 'completedNumbers'>;
+};
+
+export type LearningSessionInput = {
+  idempotencyKey: string;
+  startedAt: string;
+  endedAt: string;
+  activeDurationSeconds: number;
+  timezone: string;
+  moduleId: LearningModuleId | 'practice';
 };
 
 export type LessonItem = {

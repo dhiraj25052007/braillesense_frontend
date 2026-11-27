@@ -8,6 +8,9 @@ export type ProfileScreenProps = {
   user?: UserProfile | null;
   child?: ChildProfile | null;
   completedCount: number;
+  currentStreak: number | null;
+  longestStreak: number | null;
+  onEditPreferences: () => void;
   onLogout?: () => void;
 };
 
@@ -15,8 +18,13 @@ export function ProfileScreen({
   user,
   child,
   completedCount,
+  currentStreak,
+  longestStreak,
+  onEditPreferences,
   onLogout,
 }: ProfileScreenProps) {
+  const learnerAge = user?.learnerAge ?? child?.age;
+
   return (
     <>
       <Text style={styles.pageEyebrow}>YOUR OWN LITTLE WORLD</Text>
@@ -46,23 +54,46 @@ export function ProfileScreen({
             {child?.name || 'Little Learner'}
           </Text>
         </View>
-        {child?.age !== undefined && (
+        {learnerAge !== undefined && learnerAge !== null ? (
           <View style={styles.familyRow}>
             <Text style={styles.familyLabel}>Learner Age</Text>
-            <Text style={styles.familyValue}>{child.age} years old</Text>
+            <Text style={styles.familyValue}>
+              {learnerAge} years old
+            </Text>
           </View>
-        )}
-        {child?.preferredLanguage && (
+        ) : null}
+        {(user || child) && (
           <View style={styles.familyRow}>
             <Text style={styles.familyLabel}>Preferred Language</Text>
-            <Text style={styles.familyValue}>{child.preferredLanguage}</Text>
+            <Text style={styles.familyValue}>
+              {user?.preferredLanguage || child?.preferredLanguage || '—'}
+            </Text>
           </View>
+        )}
+        {user && (
+          <>
+            <View style={styles.familyRow}>
+              <Text style={styles.familyLabel}>Daily Goal</Text>
+              <Text style={styles.familyValue}>{user.dailyGoalMinutes} minutes</Text>
+            </View>
+            <View style={styles.familyRow}>
+              <Text style={styles.familyLabel}>Prior Experience</Text>
+              <Text style={styles.familyValue}>{user.previousLearningExperience}</Text>
+            </View>
+          </>
         )}
         <View style={styles.familyDivider} />
         <View style={styles.familyRow}>
           <Text style={styles.familyLabel}>Parent Account</Text>
           <Text style={styles.familyValue}>{user?.name || 'Parent'}</Text>
         </View>
+        <Pressable
+          style={styles.preferencesButton}
+          onPress={onEditPreferences}
+          accessibilityRole="button"
+        >
+          <Text style={styles.preferencesButtonText}>Edit learning preferences</Text>
+        </Pressable>
         <View style={styles.familyRow}>
           <Text style={styles.familyLabel}>Email</Text>
           <Text style={styles.familyValue}>{user?.email || 'N/A'}</Text>
@@ -118,8 +149,13 @@ export function ProfileScreen({
             Keep coming back to practise.
           </Text>
         </View>
-        <Text style={styles.achievementCount}>3 days</Text>
+        <Text style={styles.achievementCount}>
+          {currentStreak === null ? '—' : `${currentStreak} days`}
+        </Text>
       </View>
+      <Text style={styles.longestStreak}>
+        Longest streak: {longestStreak === null ? '—' : `${longestStreak} days`}
+      </Text>
 
       <View style={styles.profileNote}>
         <Text style={styles.profileNoteEmoji}>💛</Text>
@@ -262,6 +298,25 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     color: Colors.ink,
     marginLeft: 8,
+  },
+  preferencesButton: {
+    backgroundColor: Colors.purpleLight,
+    borderRadius: 12,
+    paddingVertical: 12,
+    alignItems: 'center',
+    marginBottom: 18,
+  },
+  preferencesButtonText: {
+    color: Colors.purple,
+    fontWeight: '800',
+    fontSize: 13,
+  },
+  longestStreak: {
+    color: Colors.muted,
+    fontSize: 12,
+    textAlign: 'right',
+    marginTop: -4,
+    marginBottom: 12,
   },
   profileNote: {
     flexDirection: 'row',
