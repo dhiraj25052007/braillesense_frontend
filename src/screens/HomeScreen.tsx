@@ -1,6 +1,7 @@
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  Image,
   Modal,
   Pressable,
   ScrollView,
@@ -24,9 +25,11 @@ import {
   getLessons,
   logout,
   toggleChildProgress,
+  saveLearningModulePosition,
 } from '../api';
 
 import { Colors } from '../constants/theme';
+import { navigationIcons } from '../assets/icons';
 import { SharedHeader } from '../components/SharedHeader';
 import { BleProvider } from '../context/BleContext';
 import { bleService } from '../services/bleService';
@@ -38,6 +41,7 @@ import type {
   ChildProfile,
   LearningDashboard,
   LearningModuleId,
+  LearningCheckpoint,
   Lesson,
   UserProfile,
   UserTab,
@@ -300,6 +304,44 @@ export default function HomeScreen({
     [refreshDashboard],
   );
 
+  const handleSaveModulePosition = useCallback(
+    async (
+      moduleId: LearningModuleId,
+      currentIndex: number,
+      currentItemId: string | null,
+      completed: boolean,
+      checkpoint?: LearningCheckpoint | null,
+    ) => {
+      try {
+        const response = await saveLearningModulePosition(
+          moduleId,
+          currentIndex,
+          currentItemId,
+          completed,
+          new Date().toISOString(),
+          checkpoint,
+        );
+        setChildProgress((previous) =>
+          previous
+            ? {
+                ...previous,
+                ...response.progress,
+              }
+            : previous,
+        );
+        setProgressError('');
+      } catch (error) {
+        setProgressError(
+          error instanceof Error
+            ? `Could not save resume position: ${error.message}`
+            : 'Could not save resume position.',
+        );
+        throw error;
+      }
+    },
+    [],
+  );
+
   const handlePracticeActivityChange = useCallback((active: boolean) => {
     setActiveLearningModule(active ? 'practice' : null);
   }, []);
@@ -387,6 +429,12 @@ export default function HomeScreen({
                 onCompleteModule={handleCompleteModule}
                 onLearningActivityChange={setActiveLearningModule}
                 onLearningInteraction={registerLearningActivity}
+                modulePositions={
+                  childProgress?.moduleProgress ??
+                  dashboard?.learningProgress.moduleProgress ??
+                  []
+                }
+                onSaveModulePosition={handleSaveModulePosition}
               />
             )}
 
@@ -416,7 +464,7 @@ export default function HomeScreen({
             )}
 
             <Text style={styles.footer}>
-              Made with 💛 for every little learner
+              Made for every little learner
             </Text>
           </View>
         </ScrollView>
@@ -432,13 +480,14 @@ export default function HomeScreen({
         >
           {(
             [
-              { name: 'Home', emoji: '🏡', label: 'Home' },
-              { name: 'Learn', emoji: '📚', label: 'Learn' },
-              { name: 'Practice', emoji: '🎯', label: 'Practice' },
-              { name: 'Profile', emoji: '🧸', label: 'Profile' },
+              { name: 'Home', label: 'Home', source: navigationIcons.home },
+              { name: 'Learn', label: 'Learn', source: navigationIcons.learn },
+              { name: 'Practice', label: 'Practice', source: navigationIcons.practice },
+              { name: 'Profile', label: 'Profile', source: navigationIcons.profile },
             ] as const
           ).map((item) => {
             const active = tab === item.name;
+            const iconColor = active ? Colors.purple : Colors.muted;
 
             return (
               <Pressable
@@ -454,9 +503,12 @@ export default function HomeScreen({
                     active && styles.navIconWrapActive,
                   ]}
                 >
-                  <Text style={styles.navEmoji}>
-                    {item.emoji}
-                  </Text>
+                  <Image
+                    source={item.source}
+                    style={styles.navIcon}
+                    resizeMode="contain"
+                    tintColor={iconColor}
+                  />
                 </View>
 
                 <Text
@@ -543,26 +595,40 @@ const styles = StyleSheet.create({
   bottomNav: {
     flexDirection: 'row',
     backgroundColor: Colors.white,
-    borderTopWidth: 1,
-    borderTopColor: Colors.border,
+    borderRadius: 24,
+    marginHorizontal: 12,
+    marginBottom: 8,
+    borderWidth: 1,
+    borderColor: Colors.border,
     paddingTop: 8,
-    paddingHorizontal: 12,
+    paddingHorizontal: 8,
     justifyContent: 'space-around',
+    elevation: 8,
+    shadowColor: '#30334A',
+    shadowOpacity: 0.08,
+    shadowRadius: 12,
+    shadowOffset: { width: 0, height: -2 },
   },
   navItem: {
     alignItems: 'center',
     flex: 1,
+    minHeight: 56,
+    justifyContent: 'center',
   },
   navIconWrap: {
     width: 38,
     height: 38,
-    borderRadius: 19,
+    borderRadius: 25,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 2,
   },
   navIconWrapActive: {
     backgroundColor: Colors.purpleLight,
+  },
+  navIcon: {
+    width: 22,
+    height: 22,
   },
   navEmoji: {
     fontSize: 18,

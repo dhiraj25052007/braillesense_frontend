@@ -373,7 +373,7 @@ export function AdminTestsScreen(_props: AdminTestsScreenProps) {
         </View>
       ) : tests.length === 0 ? (
         <View style={styles.emptyCard}>
-          <Text style={styles.emptyIcon}>🎯</Text>
+          <Text style={styles.emptyIcon}></Text>
           <Text style={styles.emptyTitle}>No tests created yet</Text>
           <Text style={styles.emptySubtitle}>
             Tap "+ Add Test" to create your first Braille quiz.
@@ -434,7 +434,7 @@ export function AdminTestsScreen(_props: AdminTestsScreenProps) {
                 style={styles.editBtn}
                 onPress={() => handleOpenEdit(test)}
               >
-                <Text style={styles.editBtnText}>✏️ Edit</Text>
+                <Text style={styles.editBtnText}> Edit</Text>
               </Pressable>
 
               <Pressable
@@ -470,7 +470,7 @@ export function AdminTestsScreen(_props: AdminTestsScreenProps) {
                     },
                   ]}
                 >
-                  {test.isPublished ? 'Unpublish' : '✓ Publish'}
+                  {test.isPublished ? 'Unpublish' : ' Publish'}
                 </Text>
               </Pressable>
             </View>
@@ -503,7 +503,7 @@ export function AdminTestsScreen(_props: AdminTestsScreenProps) {
                 )}
               </View>
               <Pressable style={styles.closeBtn} onPress={handleCloseForm}>
-                <Text style={styles.closeBtnText}>✕ Close</Text>
+                <Text style={styles.closeBtnText}> Close</Text>
               </Pressable>
             </View>
 
@@ -653,7 +653,7 @@ export function AdminTestsScreen(_props: AdminTestsScreenProps) {
                           );
                         }}
                       >
-                        <Text style={styles.removeQBtnText}>✕ Remove</Text>
+                        <Text style={styles.removeQBtnText}> Remove</Text>
                       </Pressable>
                     )}
                   </View>
@@ -773,7 +773,7 @@ export function AdminTestsScreen(_props: AdminTestsScreenProps) {
                           style={styles.removeOptBtn}
                           onPress={() => removeOption(activeQuestionIndex, optIdx)}
                         >
-                          <Text style={styles.removeOptBtnText}>✕</Text>
+                          <Text style={styles.removeOptBtnText}></Text>
                         </Pressable>
                       )}
                     </View>

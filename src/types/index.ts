@@ -49,6 +49,32 @@ export type LearningModuleStatus = {
   unlocked: boolean;
 };
 
+export type LearningModulePosition = {
+  moduleId: LearningModuleId;
+  currentIndex: number;
+  currentItemId: string | null;
+  completed: boolean;
+  lastUpdatedAt: string | null;
+  checkpoint?: LearningCheckpoint | null;
+};
+
+export type LearningCheckpointAnswer = {
+  questionId: string;
+  itemId: string;
+  status: 'pending' | 'correct' | 'wrong' | 'skipped';
+};
+
+export type LearningCheckpoint = {
+  batchId: string | null;
+  itemIds: string[];
+  questionOrder: string[];
+  currentQuestionIndex: number;
+  answers: LearningCheckpointAnswer[];
+  completed: boolean;
+  introductionShown: boolean;
+  lastUpdatedAt: string | null;
+};
+
 export type ChildProgress = {
   childId: string;
   childName: string;
@@ -58,6 +84,7 @@ export type ChildProgress = {
   completedModules: LearningModuleId[];
   unlockedModules: LearningModuleId[];
   modules: LearningModuleStatus[];
+  moduleProgress: LearningModulePosition[];
 };
 
 export type LearningDashboard = {

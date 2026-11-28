@@ -27,12 +27,11 @@ export function ProfileScreen({
 
   return (
     <>
-      <Text style={styles.pageEyebrow}>YOUR OWN LITTLE WORLD</Text>
-      <Text style={styles.pageTitle}>My profile 🧸</Text>
+      <Text style={styles.pageTitle}>My profile </Text>
 
       <View style={styles.profileHero}>
         <View style={styles.profileAvatar}>
-          <Text style={styles.profileAvatarText}>🦊</Text>
+          <Text style={styles.profileAvatarText}>🌟</Text>
         </View>
         <Text style={styles.profileName}>
           {child?.name ? child.name : 'Little Learner'}
@@ -41,7 +40,7 @@ export function ProfileScreen({
           {user?.name ? `Parent: ${user.name}` : 'My Braille adventure'}
         </Text>
         <View style={styles.profileLevel}>
-          <Text style={styles.profileLevelText}>🌟 Curious Explorer</Text>
+          <Text style={styles.profileLevelText}> Curious Explorer</Text>
         </View>
       </View>
 
@@ -128,7 +127,7 @@ export function ProfileScreen({
 
       <View style={styles.achievementRow}>
         <View style={[styles.achievementIcon, { backgroundColor: Colors.mint }]}>
-          <Text style={styles.achievementEmoji}>🔤</Text>
+          <Text style={styles.achievementEmoji}></Text>
         </View>
         <View style={styles.achievementCopy}>
           <Text style={styles.achievementTitle}>Character explorer</Text>
@@ -141,7 +140,7 @@ export function ProfileScreen({
 
       <View style={styles.achievementRow}>
         <View style={[styles.achievementIcon, { backgroundColor: Colors.coralLight }]}>
-          <Text style={styles.achievementEmoji}>🔥</Text>
+          <Text style={styles.achievementEmoji}></Text>
         </View>
         <View style={styles.achievementCopy}>
           <Text style={styles.achievementTitle}>Learning streak</Text>
@@ -158,7 +157,7 @@ export function ProfileScreen({
       </Text>
 
       <View style={styles.profileNote}>
-        <Text style={styles.profileNoteEmoji}>💛</Text>
+        <Text style={styles.profileNoteEmoji}></Text>
         <Text style={styles.profileNoteText}>
           Everyone learns at their own pace. Keep exploring and have fun!
         </Text>

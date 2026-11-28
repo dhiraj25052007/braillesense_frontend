@@ -92,7 +92,7 @@ export function AdminPlatformScreen() {
 
       <View style={styles.infoCard}>
         <View style={styles.rowAlign}>
-          <Text style={styles.infoCardIcon}>ℹ️</Text>
+          <Text style={styles.infoCardIcon}>ℹ</Text>
           <Text style={styles.infoCardHeading}>Backend API Scope</Text>
         </View>
         <Text style={styles.infoCardText}>

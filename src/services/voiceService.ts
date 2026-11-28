@@ -408,6 +408,8 @@ export async function startListening(
     await Voice.start(locale, {
       REQUEST_PERMISSIONS_AUTO: true,
       EXTRA_LANGUAGE_MODEL: 'LANGUAGE_MODEL_FREE_FORM',
+      EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS: 30000,
+      EXTRA_SPEECH_INPUT_POSSIBLE_COMPLETION_LENGTH_MILLIS: 30000,
     });
     return { success: true };
   } catch (err: any) {

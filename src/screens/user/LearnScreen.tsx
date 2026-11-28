@@ -9,11 +9,17 @@ import {
 } from '../../constants/learnModules';
 import { useBle } from '../../hooks/useBle';
 import {
-  buildAlphabetCheckpointQuiz,
+  buildCheckpointQuiz,
   type CheckpointQuiz,
 } from '../../services/quizSession';
 import type { Lesson } from '../../types';
-import type { LearningModuleStatus } from '../../types';
+import type { HardwareCommand } from '../../constants/ble';
+import type {
+  LearningModulePosition,
+  LearningModuleStatus,
+  LearningCheckpoint,
+  LearningCheckpointAnswer,
+} from '../../types';
 
 export type LearnScreenProps = {
   lessons: Lesson[];
@@ -31,6 +37,14 @@ export type LearnScreenProps = {
   onLearningActivityChange?: (moduleId: LearnModuleId | null) => void;
   onLearningInteraction?: (moduleId: LearnModuleId) => void;
   initialModuleId?: LearnModuleId | null;
+  modulePositions?: LearningModulePosition[];
+  onSaveModulePosition?: (
+    moduleId: LearnModuleId,
+    currentIndex: number,
+    currentItemId: string | null,
+    completed: boolean,
+    checkpoint?: LearningCheckpoint | null,
+  ) => Promise<void>;
 };
 
 type LearnViewState = 'grid' | 'module' | 'test';
@@ -57,6 +71,8 @@ export function LearnScreen({
   onLearningActivityChange,
   onLearningInteraction,
   initialModuleId = null,
+  modulePositions = [],
+  onSaveModulePosition,
 }: LearnScreenProps) {
   const modules = useMemo(() => buildLearnModules(lessons), [lessons]);
 
@@ -79,9 +95,36 @@ export function LearnScreen({
   const [verifyingLesson, setVerifyingLesson] = useState(false);
   const [verificationError, setVerificationError] = useState('');
   const [lessonVerified, setLessonVerified] = useState(false);
+  const [physicalTestCommand, setPhysicalTestCommand] = useState<{
+    command: 'NEXT' | 'BACK' | 'REPEAT';
+    nonce: number;
+  } | null>(null);
+
+  useEffect(() => {
+    if (modulePositions.length === 0) return;
+    setModuleIndices((previous) => {
+      const restored = { ...previous };
+      for (const position of modulePositions) {
+        if (restored[position.moduleId] === undefined) {
+          restored[position.moduleId] = position.currentIndex;
+        }
+      }
+      return restored;
+    });
+  }, [modulePositions]);
 
   // Shared BLE state used on the module grid (LearnModuleScreen and IntegratedTestScreen
   // also consume the same shared BleContext / bleService singleton).
+  const handleLearnHardwareCommand = useCallback((command: HardwareCommand) => {
+    if (view !== 'test') return;
+    if (command === 'NEXT' || command === 'BACK' || command === 'REPEAT') {
+      setPhysicalTestCommand((previous) => ({
+        command,
+        nonce: (previous?.nonce ?? 0) + 1,
+      }));
+    }
+  }, [view]);
+
   const {
     status: bleStatus,
     deviceName: bleDeviceName,
@@ -90,7 +133,7 @@ export function LearnScreen({
     connect: connectBle,
     disconnect: disconnectBle,
     clearError: clearBleError,
-  } = useBle();
+  } = useBle({ onHardwareCommand: handleLearnHardwareCommand });
 
   const activeModule: LearnModuleDefinition | null = useMemo(() => {
     if (!activeModuleId) return null;
@@ -132,6 +175,21 @@ export function LearnScreen({
         Math.max(activeModule.items.length - 1, 0),
       )
     : 0;
+
+  const saveCurrentPosition = useCallback(
+    (module: LearnModuleDefinition, index: number) => {
+      if (!onSaveModulePosition) return;
+      const item = module.items[index];
+      const status = moduleStatuses.find((entry) => entry.id === module.id);
+      onSaveModulePosition(
+        module.id,
+        index,
+        item?.id ?? null,
+        status?.completed ?? false,
+      ).catch(() => {});
+    },
+    [moduleStatuses, onSaveModulePosition],
+  );
 
   // Idempotent mark-learnt helper: never toggles an already-learnt item back off.
   const markItemLearnt = useCallback(
@@ -216,18 +274,48 @@ export function LearnScreen({
       setVerificationError('');
       setLessonVerified(!firstLessonId || !onVerifyLesson);
       setVerifyingLesson(Boolean(firstLessonId && onVerifyLesson));
+      const savedPosition = modulePositions.find(
+        (position) => position.moduleId === moduleId,
+      );
+      if (
+        savedPosition?.checkpoint &&
+        !savedPosition.checkpoint.completed &&
+        savedPosition.checkpoint.itemIds.length === 5
+      ) {
+        const batchItems = targetMod?.items.filter((item) =>
+          savedPosition.checkpoint?.itemIds.includes(item.id),
+        ) ?? [];
+        if (batchItems.length === 5) {
+          const quiz = buildCheckpointQuiz(
+            batchItems,
+            moduleId as 'alphabets' | 'numbers',
+            { shuffleQuestions: false },
+          );
+          setActiveCheckpoint({
+            quiz,
+            endIndex: targetMod?.items.findIndex((item) => item.id === batchItems[4].id) ?? 4,
+            resumeIndex: savedPosition.currentIndex,
+            isFinal: savedPosition.currentIndex >= (targetMod?.items.length ?? 1) - 1,
+          });
+          setView('test');
+          return;
+        }
+      }
       setView('module');
     },
-    [modules, moduleStatuses, onSelectLessonId, onVerifyLesson],
+    [modules, moduleStatuses, onSelectLessonId, onVerifyLesson, modulePositions],
   );
 
   const handleBackToGrid = useCallback(() => {
+    if (activeModule) {
+      saveCurrentPosition(activeModule, currentIndex);
+    }
     setActiveCheckpoint(null);
     setModuleCompletedBanner(false);
     setModuleCompletionError('');
     setVerificationError('');
     setView('grid');
-  }, []);
+  }, [activeModule, currentIndex, saveCurrentPosition]);
 
   const handleSelectIndex = useCallback(
     (index: number) => {
@@ -237,8 +325,9 @@ export function LearnScreen({
         ...prev,
         [activeModule.id]: index,
       }));
+      saveCurrentPosition(activeModule, index);
     },
-    [activeModule],
+    [activeModule, saveCurrentPosition],
   );
 
   // Advancing via Next marks the item being left as learnt, and triggers the
@@ -264,39 +353,66 @@ export function LearnScreen({
 
     const isLast = currentIndex >= items.length - 1;
 
-    if (activeModule.id === 'alphabets') {
-      const isFiveStepBoundary = (currentIndex + 1) % 5 === 0;
-      const alreadyPassedCheckpoint =
-        completedCheckpoints.includes(currentIndex);
+    if (activeModule.id === 'alphabets' || activeModule.id === 'numbers') {
+      const batchStart = Math.floor(currentIndex / 5) * 5;
+      const batchItems = items.slice(batchStart, batchStart + 5);
+      const alreadyPassedCheckpoint = completedCheckpoints.includes(batchStart);
+      const distinctLearnedInBatch = batchItems.filter(
+        (item) =>
+          completedItems.includes(item.id) ||
+          item.id === currentItem?.id,
+      ).length;
 
-      if (isFiveStepBoundary && !alreadyPassedCheckpoint) {
-        const batchStart = Math.max(0, currentIndex - 4);
-        const batchItems = items.slice(batchStart, currentIndex + 1);
-        const quiz = buildAlphabetCheckpointQuiz(batchItems, items, {
-          shuffleQuestions: true,
-        });
+      if (
+        !alreadyPassedCheckpoint &&
+        distinctLearnedInBatch === 5 &&
+        batchItems.length === 5
+      ) {
+        const quiz = buildCheckpointQuiz(
+          batchItems,
+          activeModule.id,
+          { shuffleQuestions: false },
+        );
         setActiveCheckpoint({
           quiz,
-          endIndex: currentIndex,
-          resumeIndex: isLast ? currentIndex : currentIndex + 1,
-          isFinal: isLast,
+          endIndex: batchStart + 4,
+          resumeIndex: Math.min(batchStart + 5, items.length - 1),
+          isFinal: batchStart + 5 >= items.length,
         });
-        setView('test');
-        return;
-      }
-
-      if (isLast && !isFiveStepBoundary && !alreadyPassedCheckpoint) {
-        const batchStart = Math.floor(currentIndex / 5) * 5;
-        const batchItems = items.slice(batchStart, currentIndex + 1);
-        const quiz = buildAlphabetCheckpointQuiz(batchItems, items, {
-          shuffleQuestions: true,
-        });
-        setActiveCheckpoint({
-          quiz,
-          endIndex: currentIndex,
-          resumeIndex: currentIndex,
-          isFinal: true,
-        });
+        setCompletedCheckpoints((prev) =>
+          prev.includes(batchStart) ? prev : [...prev, batchStart],
+        );
+        const checkpoint: LearningCheckpoint = {
+          batchId: quiz.id,
+          itemIds: quiz.questions.map((question) =>
+            batchItems.find((item) => item.character === question.targetCharacter)?.id ??
+            '',
+          ).filter(Boolean),
+          questionOrder: quiz.questions.map((question) => question._id),
+          currentQuestionIndex: 0,
+          answers: quiz.questions.map((question) =>
+            batchItems.find((item) => item.character === question.targetCharacter)
+              ? {
+                  questionId: question._id,
+                  itemId:
+                    batchItems.find(
+                      (item) => item.character === question.targetCharacter,
+                    )?.id ?? '',
+                  status: 'pending',
+                }
+              : null,
+          ).filter((answer): answer is LearningCheckpointAnswer => Boolean(answer)),
+          completed: false,
+          introductionShown: true,
+          lastUpdatedAt: new Date().toISOString(),
+        };
+        void onSaveModulePosition?.(
+          activeModule.id,
+          Math.min(batchStart + 5, items.length - 1),
+          items[Math.min(batchStart + 5, items.length - 1)]?.id ?? currentItem?.id ?? null,
+          false,
+          checkpoint,
+        ).catch(() => {});
         setView('test');
         return;
       }
@@ -308,9 +424,16 @@ export function LearnScreen({
         ...prev,
         [activeModule.id]: currentIndex + 1,
       }));
+      saveCurrentPosition(activeModule, currentIndex + 1);
     } else {
       try {
         await onCompleteModule?.(activeModule.id);
+        await onSaveModulePosition?.(
+          activeModule.id,
+          currentIndex,
+          currentItem?.id ?? null,
+          true,
+        );
         setModuleCompletionError('');
         setModuleCompletedBanner(true);
       } catch (error) {
@@ -320,7 +443,7 @@ export function LearnScreen({
         setModuleCompletedBanner(false);
       }
     }
-  }, [activeModule, currentIndex, completedCheckpoints, markItemLearnt, onCompleteModule]);
+  }, [activeModule, currentIndex, completedCheckpoints, markItemLearnt, onCompleteModule, onSaveModulePosition, saveCurrentPosition, completedItems]);
 
   // Previous navigates backwards without marking the current item as learnt.
   const handlePrevious = useCallback(() => {
@@ -332,7 +455,8 @@ export function LearnScreen({
       ...prev,
       [activeModule.id]: currentIndex - 1,
     }));
-  }, [activeModule, currentIndex]);
+    saveCurrentPosition(activeModule, currentIndex - 1);
+  }, [activeModule, currentIndex, saveCurrentPosition]);
 
   const handleCompleteTest = useCallback(async () => {
     if (!activeCheckpoint || !activeModule) {
@@ -348,9 +472,22 @@ export function LearnScreen({
       ...prev,
       [activeModule.id]: resumeIndex,
     }));
+    saveCurrentPosition(activeModule, resumeIndex);
     setModuleCompletedBanner(isFinal);
     setActiveCheckpoint(null);
     setView('module');
+    const savedPosition = modulePositions.find(
+      (position) => position.moduleId === activeModule.id,
+    );
+    if (savedPosition?.checkpoint) {
+      void onSaveModulePosition?.(
+        activeModule.id,
+        resumeIndex,
+        activeModule.items[resumeIndex]?.id ?? null,
+        false,
+        { ...savedPosition.checkpoint, completed: true },
+      ).catch(() => {});
+    }
     if (isFinal) {
       try {
         await onCompleteModule?.(activeModule.id);
@@ -362,7 +499,7 @@ export function LearnScreen({
         setModuleCompletedBanner(false);
       }
     }
-  }, [activeCheckpoint, activeModule, onCompleteModule]);
+  }, [activeCheckpoint, activeModule, onCompleteModule, saveCurrentPosition, modulePositions, onSaveModulePosition]);
 
   const handleExitTest = useCallback(() => {
     setActiveCheckpoint(null);
@@ -379,6 +516,20 @@ export function LearnScreen({
         nextAlphabetLabel={nextItem?.character ?? null}
         onCompleteTest={handleCompleteTest}
         onExitTest={handleExitTest}
+        physicalCommand={physicalTestCommand}
+        checkpoint={
+          modulePositions.find((position) => position.moduleId === activeModule.id)
+            ?.checkpoint ?? null
+        }
+        onCheckpointChange={(checkpoint) => {
+          void onSaveModulePosition?.(
+            activeModule.id,
+            currentIndex,
+            activeModule.items[currentIndex]?.id ?? null,
+            false,
+            checkpoint,
+          ).catch(() => {});
+        }}
       />
     );
   }

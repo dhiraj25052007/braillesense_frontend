@@ -297,11 +297,11 @@ export default function AdminScreen({ user, onLogout }: AdminScreenProps) {
       >
         {(
           [
-            { key: 'Dashboard', icon: '📊', label: 'Dashboard' },
-            { key: 'Lessons', icon: '📚', label: 'Lessons' },
-            { key: 'Tests', icon: '🎯', label: 'Tests' },
-            { key: 'Platform', icon: '⚙️', label: 'Platform' },
-            { key: 'Profile', icon: '👤', label: 'Profile' },
+            { key: 'Dashboard', icon: '', label: 'Dashboard' },
+            { key: 'Lessons', icon: '', label: 'Lessons' },
+            { key: 'Tests', icon: '', label: 'Tests' },
+            { key: 'Platform', icon: '', label: 'Platform' },
+            { key: 'Profile', icon: '', label: 'Profile' },
           ] as const
         ).map((item) => {
           const active = tab === item.key;
@@ -474,21 +474,31 @@ const styles = StyleSheet.create({
   },
   bottomNav: {
     flexDirection: 'row',
-    backgroundColor: Colors.card,
-    borderTopWidth: 1,
-    borderTopColor: Colors.border,
+    backgroundColor: Colors.white,
+    borderRadius: 24,
+    marginHorizontal: 12,
+    marginBottom: 8,
+    borderWidth: 1,
+    borderColor: Colors.border,
     paddingTop: 8,
-    paddingHorizontal: 10,
+    paddingHorizontal: 8,
     justifyContent: 'space-around',
+    elevation: 8,
+    shadowColor: '#30334A',
+    shadowOpacity: 0.08,
+    shadowRadius: 12,
+    shadowOffset: { width: 0, height: -2 },
   },
   navItem: {
     alignItems: 'center',
     flex: 1,
+    minHeight: 56,
+    justifyContent: 'center',
   },
   navIconWrap: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
+    width: 38,
+    height: 38,
+    borderRadius: 25,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 2,

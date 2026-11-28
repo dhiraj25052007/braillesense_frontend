@@ -1,6 +1,7 @@
 import React from 'react';
 import {
   ActivityIndicator,
+  Image,
   Pressable,
   StyleSheet,
   Text,
@@ -60,11 +61,7 @@ export function LearnModuleGrid({
       {/* Clean Educational Header */}
       <View style={styles.headerRow}>
         <View style={styles.headerCopy}>
-          <Text style={styles.eyebrow}>TOUCH & SOUND CURRICULUM</Text>
           <Text style={styles.title}>Learn Braille</Text>
-          <Text style={styles.subtitle}>
-            Pick a module below to begin step-by-step practice.
-          </Text>
         </View>
         <View style={styles.summaryPill}>
           <Text style={styles.summaryCount}>{totalCompleted}</Text>
@@ -138,16 +135,20 @@ export function LearnModuleGrid({
                 <View
                   style={[styles.iconBadge, { backgroundColor: mod.accentBg }]}
                 >
-                  <Text style={styles.iconText}>{mod.icon}</Text>
+                  <Image
+                    source={mod.icon}
+                    style={styles.iconText}
+                    resizeMode="contain"
+                  />
                 </View>
 
                 {!isUnlocked ? (
                   <View style={styles.lockedPill}>
-                    <Text style={styles.lockedPillText}>🔒 Locked</Text>
+                    <Text style={styles.lockedPillText}> Locked</Text>
                   </View>
                 ) : moduleStatus?.completed ? (
                   <View style={styles.donePill}>
-                    <Text style={styles.donePillText}>✓ Done</Text>
+                    <Text style={styles.donePillText}> Done</Text>
                   </View>
                 ) : total === 0 ? (
                   <View style={styles.pendingPill}>
@@ -342,7 +343,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   iconText: {
-    fontSize: 22,
+    width: 34,
+    height: 34,
   },
   countPill: {
     backgroundColor: 'rgba(255, 255, 255, 0.85)',

@@ -1,13 +1,13 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  Image,
   Pressable,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
 import { BrailleCell } from '../BrailleCell';
-import { HARDWARE_COMMANDS, type HardwareCommand } from '../../constants/ble';
 import { Colors } from '../../constants/theme';
 import { useBle } from '../../hooks/useBle';
 import { useQuizVoice } from '../../hooks/useQuizVoice';
@@ -20,12 +20,20 @@ import {
   speakTestResult,
   stopSpeaking,
 } from '../../services/voiceService';
+import type { LearningCheckpoint } from '../../types';
+import { actionIcons } from '../../assets/icons';
 
 export type IntegratedTestScreenProps = {
   quiz: CheckpointQuiz;
   nextAlphabetLabel: string | null;
   onCompleteTest: () => void;
   onExitTest: () => void;
+  checkpoint?: LearningCheckpoint | null;
+  onCheckpointChange?: (checkpoint: LearningCheckpoint) => void;
+  physicalCommand?: {
+    command: 'NEXT' | 'BACK' | 'REPEAT';
+    nonce: number;
+  } | null;
 };
 
 type QuestionCheckState = 'pending' | 'correct' | 'incorrect';
@@ -35,21 +43,56 @@ export function IntegratedTestScreen({
   nextAlphabetLabel,
   onCompleteTest,
   onExitTest,
+  checkpoint,
+  onCheckpointChange,
+  physicalCommand,
 }: IntegratedTestScreenProps) {
-  const [questionIndex, setQuestionIndex] = useState(0);
+  const [questionIndex, setQuestionIndex] = useState(
+    checkpoint?.currentQuestionIndex ?? 0,
+  );
   const [selectedAnswers, setSelectedAnswers] = useState<
     Record<string, string | null>
   >({});
   const [checkStates, setCheckStates] = useState<
     Record<string, QuestionCheckState>
-  >({});
+  >(() =>
+    Object.fromEntries(
+      (checkpoint?.answers ?? []).map((answer) => [
+        answer.questionId,
+        answer.status === 'correct'
+          ? 'correct'
+          : answer.status === 'wrong'
+            ? 'incorrect'
+            : 'pending',
+      ]),
+    ),
+  );
   const [correctHistory, setCorrectHistory] = useState<Record<string, boolean>>(
     {},
   );
   const [showSummary, setShowSummary] = useState(false);
+  const processedPhysicalNonceRef = useRef<number>(0);
 
   const questions = quiz.questions;
   const currentQ = questions[questionIndex];
+  const saveCheckpoint = useCallback((
+    index: number,
+    answers: LearningCheckpoint['answers'],
+    completed = false,
+  ) => {
+    onCheckpointChange?.({
+      batchId: quiz.id,
+      itemIds: checkpoint?.itemIds ?? quiz.questions.map((question) =>
+        `item_${question.targetCharacter}`,
+      ),
+      questionOrder: quiz.questions.map((question) => question._id),
+      currentQuestionIndex: index,
+      answers,
+      completed,
+      introductionShown: true,
+      lastUpdatedAt: new Date().toISOString(),
+    });
+  }, [checkpoint?.itemIds, onCheckpointChange, quiz]);
   const isLastQuestion = questionIndex === questions.length - 1;
   const selectedOptionId = currentQ ? selectedAnswers[currentQ._id] ?? null : null;
   const checkState: QuestionCheckState = currentQ
@@ -86,6 +129,7 @@ export function IntegratedTestScreen({
     currentQuestion: currentQ,
     onOptionMatched: handleOptionMatched,
     speakOnMatch: true,
+    autoRestart: true,
   });
 
   // Ensure any LearnScreen TTS stops on mount/unmount so microphone isn't blocked.
@@ -98,36 +142,7 @@ export function IntegratedTestScreen({
   }, [stopListeningAnswer]);
 
   // BLE integration: transmit the current question's pattern once per question.
-  const sendBrailleLetterRef = useRef<
-    ((character: string) => Promise<unknown>) | null
-  >(null);
-  const bleStatusRef = useRef<string>('disconnected');
-  const currentTargetRef = useRef<string | undefined>(
-    currentQ?.targetCharacter,
-  );
-  useEffect(() => {
-    currentTargetRef.current = currentQ?.targetCharacter;
-  }, [currentQ]);
-
-  const handleHardwareCommand = useCallback((command: HardwareCommand) => {
-    if (
-      command === HARDWARE_COMMANDS.REPEAT &&
-      bleStatusRef.current === 'connected' &&
-      currentTargetRef.current &&
-      sendBrailleLetterRef.current
-    ) {
-      sendBrailleLetterRef.current(currentTargetRef.current).catch(() => {});
-    }
-  }, []);
-
-  const { status: bleStatus, sendBrailleLetter } = useBle({
-    onHardwareCommand: handleHardwareCommand,
-  });
-
-  useEffect(() => {
-    sendBrailleLetterRef.current = sendBrailleLetter;
-    bleStatusRef.current = bleStatus;
-  }, [sendBrailleLetter, bleStatus]);
+  const { status: bleStatus, sendBrailleLetter, sendBraillePattern } = useBle();
 
   const lastSentQuestionKeyRef = useRef<string | null>(null);
   const prevBleStatusRef = useRef(bleStatus);
@@ -152,8 +167,14 @@ export function IntegratedTestScreen({
     }
     lastSentQuestionKeyRef.current = qKey;
 
-    sendBrailleLetter(currentQ.targetCharacter).catch(() => {});
-  }, [bleStatus, quiz.id, currentQ, showSummary, sendBrailleLetter]);
+    if (currentQ.questionType === 'number') {
+      sendBraillePattern([3, 4, 5, 6])
+        .then(() => sendBraillePattern(currentQ.braillePattern[0] ?? []))
+        .catch(() => {});
+    } else {
+      sendBrailleLetter(currentQ.targetCharacter).catch(() => {});
+    }
+  }, [bleStatus, quiz.id, currentQ, showSummary, sendBrailleLetter, sendBraillePattern]);
 
   // Auto-start STT once per question (preventing overlapping sessions)
   const isListeningRef = useRef(isListeningAnswer);
@@ -174,14 +195,16 @@ export function IntegratedTestScreen({
     const timer = setTimeout(() => {
       if (autoListenStartedKeyRef.current !== qKey && !isListeningRef.current) {
         autoListenStartedKeyRef.current = qKey;
-        startListeningAnswer().catch(() => {});
+        speakTestFeedback('Guess the character in front of you.', voiceLanguage)
+          .then(() => startListeningAnswer())
+          .catch(() => {});
       }
     }, 200);
 
     return () => {
       clearTimeout(timer);
     };
-  }, [quiz.id, currentQ, showSummary, sttAvailable, startListeningAnswer]);
+  }, [quiz.id, currentQ, showSummary, sttAvailable, startListeningAnswer, voiceLanguage]);
 
   const handleSelectOption = (optionId: string) => {
     if (!currentQ) return;
@@ -196,7 +219,7 @@ export function IntegratedTestScreen({
     setVoiceAnswerFeedback('');
   };
 
-  const handleCheckAnswer = async () => {
+  const handleCheckAnswer = useCallback(async () => {
     if (!currentQ) return;
     await stopListeningAnswer().catch(() => {});
 
@@ -214,6 +237,15 @@ export function IntegratedTestScreen({
         ...prev,
         [currentQ._id]: true,
       }));
+      saveCheckpoint(questionIndex, questions.map((question) => ({
+        questionId: question._id,
+        itemId: checkpoint?.itemIds.find((id) => id.includes(question.targetCharacter)) ?? `item_${question.targetCharacter}`,
+        status: question._id === currentQ._id ? 'correct' : (
+          checkStates[question._id] === 'correct' ? 'correct'
+            : checkStates[question._id] === 'incorrect' ? 'wrong'
+              : 'skipped'
+        ),
+      })), false);
       const msg =
         voiceLanguage === 'Marathi'
           ? `बरोबर! हे अक्षर ${validation.correctLabel} आहे.`
@@ -226,6 +258,17 @@ export function IntegratedTestScreen({
         ...prev,
         [currentQ._id]: 'incorrect',
       }));
+      saveCheckpoint(questionIndex, questions.map((question) => ({
+        questionId: question._id,
+        itemId: checkpoint?.itemIds.find((id) => id.includes(question.targetCharacter)) ?? `item_${question.targetCharacter}`,
+        status: question._id === currentQ._id
+          ? 'wrong'
+          : checkStates[question._id] === 'correct'
+            ? 'correct'
+            : checkStates[question._id] === 'incorrect'
+              ? 'wrong'
+              : 'skipped',
+      })), false);
       const msg =
         voiceLanguage === 'Marathi'
           ? 'हे उत्तर बरोबर नाही. कृपया पुन्हा प्रयत्न करा.'
@@ -234,7 +277,7 @@ export function IntegratedTestScreen({
             : 'Not quite. Please try again!';
       await speakTestFeedback(msg, voiceLanguage);
     }
-  };
+  }, [currentQ, selectedOptionId, stopListeningAnswer, saveCheckpoint, questionIndex, questions, checkpoint, checkStates, voiceLanguage]);
 
   const handleTryAgain = async () => {
     if (!currentQ) return;
@@ -252,12 +295,55 @@ export function IntegratedTestScreen({
     }
   };
 
-  const handleAdvanceQuestion = async () => {
+  useEffect(() => {
+    if (selectedOptionId && checkState === 'pending' && currentQ) {
+      const timer = setTimeout(() => {
+        handleCheckAnswer().catch(() => {});
+      }, 300);
+      return () => clearTimeout(timer);
+    }
+    return undefined;
+  }, [selectedOptionId, checkState, currentQ, handleCheckAnswer]);
+
+  const handleAdvanceQuestion = useCallback(async () => {
     await stopListeningAnswer().catch(() => {});
     clearVoiceFeedback();
 
+    const answerStatusForQuestion =
+      checkStates[currentQ._id] === 'correct'
+        ? 'correct'
+        : checkStates[currentQ._id] === 'incorrect'
+          ? 'wrong'
+          : 'skipped';
+    const answers: LearningCheckpoint['answers'] = questions.map((question) =>
+      question._id === currentQ._id
+        ? {
+            questionId: question._id,
+            itemId:
+              checkpoint?.itemIds.find((itemId) =>
+                itemId.includes(question.targetCharacter),
+              ) ?? `item_${question.targetCharacter}`,
+            status: answerStatusForQuestion,
+          }
+        : {
+            questionId: question._id,
+            itemId:
+              checkpoint?.itemIds.find((itemId) =>
+                itemId.includes(question.targetCharacter),
+              ) ?? `item_${question.targetCharacter}`,
+            status:
+              checkStates[question._id] === 'correct'
+                ? 'correct'
+                : checkStates[question._id] === 'incorrect'
+                  ? 'wrong'
+                  : 'skipped',
+          },
+    );
+
     if (!isLastQuestion) {
-      setQuestionIndex((prev) => prev + 1);
+      const nextIndex = questionIndex + 1;
+      setQuestionIndex(nextIndex);
+      saveCheckpoint(nextIndex, answers, false);
       return;
     }
 
@@ -266,6 +352,7 @@ export function IntegratedTestScreen({
     const percentage = total > 0 ? Math.round((correctCount / total) * 100) : 0;
 
     setShowSummary(true);
+    saveCheckpoint(questionIndex, answers, true);
     speakTestResult(
       correctCount,
       total,
@@ -274,7 +361,19 @@ export function IntegratedTestScreen({
       percentage,
       voiceLanguage,
     ).catch(() => {});
-  };
+  }, [
+    stopListeningAnswer,
+    clearVoiceFeedback,
+    checkStates,
+    currentQ,
+    questions,
+    checkpoint,
+    isLastQuestion,
+    questionIndex,
+    saveCheckpoint,
+    correctHistory,
+    voiceLanguage,
+  ]);
 
   const handleRetake = () => {
     stopSpeaking().catch(() => {});
@@ -288,17 +387,63 @@ export function IntegratedTestScreen({
     clearVoiceFeedback();
   };
 
+  const handleBackQuestion = useCallback(async () => {
+    if (questionIndex <= 0) return;
+    await stopListeningAnswer().catch(() => {});
+    clearVoiceFeedback();
+    const previousIndex = questionIndex - 1;
+    setQuestionIndex(previousIndex);
+    saveCheckpoint(previousIndex, questions.map((question) => ({
+      questionId: question._id,
+      itemId:
+        checkpoint?.itemIds.find((id) => id.includes(question.targetCharacter)) ??
+        `item_${question.targetCharacter}`,
+      status: checkStates[question._id] === 'correct'
+        ? 'correct'
+        : checkStates[question._id] === 'incorrect'
+          ? 'wrong'
+          : 'skipped',
+    })), false);
+  }, [questionIndex, stopListeningAnswer, clearVoiceFeedback, saveCheckpoint, questions, checkpoint, checkStates]);
+
+  const repeatQuestion = useCallback(async () => {
+    await stopListeningAnswer().catch(() => {});
+    await speakTestFeedback('Guess the character in front of you.', voiceLanguage);
+    if (currentQ?.questionType === 'number') {
+      await sendBraillePattern([3, 4, 5, 6]).catch(() => {});
+      await sendBraillePattern(currentQ.braillePattern[0] ?? []).catch(() => {});
+    } else if (currentQ) {
+      await sendBrailleLetter(currentQ.targetCharacter).catch(() => {});
+    }
+    await startListeningAnswer().catch(() => {});
+  }, [stopListeningAnswer, voiceLanguage, currentQ, sendBraillePattern, sendBrailleLetter, startListeningAnswer]);
+
+  useEffect(() => {
+    if (
+      !physicalCommand ||
+      processedPhysicalNonceRef.current === physicalCommand.nonce
+    ) return;
+    processedPhysicalNonceRef.current = physicalCommand.nonce;
+    if (physicalCommand.command === 'NEXT') {
+      handleAdvanceQuestion().catch(() => {});
+    } else if (physicalCommand.command === 'BACK') {
+      handleBackQuestion().catch(() => {});
+    } else if (physicalCommand.command === 'REPEAT') {
+      repeatQuestion().catch(() => {});
+    }
+  }, [physicalCommand, handleAdvanceQuestion, handleBackQuestion, repeatQuestion]);
+
   if (showSummary) {
     const total = questions.length;
-    const correctCount = questions.filter((q) => correctHistory[q._id]).length;
+    const correctCount = questions.filter((q) => checkStates[q._id] === 'correct').length;
+    const wrongCount = questions.filter((q) => checkStates[q._id] === 'incorrect').length;
+    const skippedCount = total - correctCount - wrongCount;
     const percentage = total > 0 ? Math.round((correctCount / total) * 100) : 0;
 
     return (
       <View style={styles.container}>
         <View style={styles.summaryCard}>
-          <Text style={styles.summaryEmoji}>
-            {percentage >= 80 ? '🎉' : percentage >= 60 ? '🌟' : '💪'}
-          </Text>
+          <View style={styles.summaryMark} />
           <Text style={styles.summaryTitle}>Checkpoint Complete!</Text>
           <Text style={styles.summarySubtitle}>{quiz.title}</Text>
 
@@ -307,6 +452,9 @@ export function IntegratedTestScreen({
               {correctCount} / {total} Correct ({percentage}%)
             </Text>
           </View>
+          <Text style={styles.summarySubtitle}>
+            Correct: {correctCount}  •  Wrong: {wrongCount}  •  Skipped: {skippedCount}
+          </Text>
 
           <Text style={styles.summaryBody}>
             {nextAlphabetLabel
@@ -323,13 +471,13 @@ export function IntegratedTestScreen({
           >
             <Text style={styles.continuePrimaryBtnText}>
               {nextAlphabetLabel
-                ? `Continue to Letter ${nextAlphabetLabel} →`
-                : 'Finish Alphabets ✓'}
+                ? `Continue to Letter ${nextAlphabetLabel}`
+                : 'Finish Alphabets'}
             </Text>
           </Pressable>
 
           <Pressable style={styles.retakeBtn} onPress={handleRetake}>
-            <Text style={styles.retakeBtnText}>🔁 Practice This Check Again</Text>
+            <Text style={styles.retakeBtnText}>Practice This Check Again</Text>
           </Pressable>
         </View>
       </View>
@@ -346,6 +494,15 @@ export function IntegratedTestScreen({
     <View style={styles.container}>
       {/* Header */}
       <View style={styles.headerRow}>
+        {questionIndex > 0 && (
+          <Pressable
+            style={styles.exitBtn}
+            onPress={() => handleBackQuestion().catch(() => {})}
+          >
+            <Image source={actionIcons.back} style={styles.controlIcon} resizeMode="contain" />
+            <Text style={styles.exitBtnText}>Back</Text>
+          </Pressable>
+        )}
         <Pressable
           style={styles.exitBtn}
           onPress={() => {
@@ -354,7 +511,7 @@ export function IntegratedTestScreen({
             onExitTest();
           }}
         >
-          <Text style={styles.exitBtnText}>← Lesson</Text>
+          <Text style={styles.exitBtnText}>Lesson</Text>
         </Pressable>
 
         <View style={styles.headerCenter}>
@@ -385,17 +542,15 @@ export function IntegratedTestScreen({
       <View style={styles.bleStrip}>
         <Text style={styles.bleStripText}>
           {bleStatus === 'connected'
-            ? '🟢 Pattern sent to ESP32_Braille'
-            : '⚪ Hardware not connected — visual & voice mode active'}
+            ? 'Pattern sent to ESP32_Braille'
+            : 'Hardware not connected — visual & voice mode active'}
         </Text>
         {bleStatus === 'connected' && (
           <Pressable
-            onPress={() => {
-              sendBrailleLetter(currentQ.targetCharacter).catch(() => {});
-            }}
+            onPress={() => repeatQuestion().catch(() => {})}
             style={styles.resendChip}
           >
-            <Text style={styles.resendChipText}>Resend</Text>
+            <Text style={styles.resendChipText}>Repeat</Text>
           </Pressable>
         )}
       </View>
@@ -428,28 +583,7 @@ export function IntegratedTestScreen({
             onPress={handleToggleVoiceLanguage}
             disabled={isListeningAnswer}
           >
-            <Text style={styles.voiceLangPillText}>🗣️ {voiceLanguage}</Text>
-          </Pressable>
-
-          <Pressable
-            style={[
-              styles.voiceAnswerBtn,
-              isListeningAnswer && styles.voiceAnswerBtnListening,
-            ]}
-            onPress={() => {
-              if (isListeningAnswer) {
-                stopListeningAnswer();
-              } else {
-                startListeningAnswer();
-              }
-            }}
-          >
-            <Text style={styles.voiceAnswerIcon}>
-              {isListeningAnswer ? '🔴' : '🎙️'}
-            </Text>
-            <Text style={styles.voiceAnswerText}>
-              {isListeningAnswer ? 'Listening...' : 'Answer by Voice'}
-            </Text>
+            <Text style={styles.voiceLangPillText}>{voiceLanguage}</Text>
           </Pressable>
         </View>
 
@@ -463,12 +597,6 @@ export function IntegratedTestScreen({
                   ? `सुन रहे हैं... अक्षर का नाम बोलें`
                   : `Listening... Speak the letter name`}
             </Text>
-            <Pressable
-              onPress={stopListeningAnswer}
-              style={styles.stopListenBtn}
-            >
-              <Text style={styles.stopListenBtnText}>Stop</Text>
-            </Pressable>
           </View>
         )}
 
@@ -542,8 +670,9 @@ export function IntegratedTestScreen({
         {/* Answer Validation Feedback */}
         {checkState === 'correct' && (
           <View style={styles.resultBannerCorrect}>
+            <Image source={actionIcons.correct} style={styles.feedbackIcon} resizeMode="contain" />
             <Text style={styles.resultBannerTitleCorrect}>
-              ✓ Correct! That is letter {validationPreview.correctLabel}.
+              Correct! That is {validationPreview.correctLabel}.
             </Text>
             {!!currentQ.explanation && (
               <Text style={styles.resultBannerDesc}>{currentQ.explanation}</Text>
@@ -553,8 +682,9 @@ export function IntegratedTestScreen({
 
         {checkState === 'incorrect' && (
           <View style={styles.resultBannerIncorrect}>
+            <Image source={actionIcons.incorrect} style={styles.feedbackIcon} resizeMode="contain" />
             <Text style={styles.resultBannerTitleIncorrect}>
-              ✗ Incorrect — you selected "{validationPreview.selectedLabel}".
+              Incorrect — you selected "{validationPreview.selectedLabel}".
               Try again!
             </Text>
           </View>
@@ -571,7 +701,7 @@ export function IntegratedTestScreen({
               onPress={handleCheckAnswer}
               disabled={!selectedOptionId}
             >
-              <Text style={styles.checkBtnText}>Check Answer ✓</Text>
+              <Text style={styles.checkBtnText}>Check Answer</Text>
             </Pressable>
           )}
 
@@ -584,8 +714,9 @@ export function IntegratedTestScreen({
                 style={styles.skipNextBtn}
                 onPress={handleAdvanceQuestion}
               >
+                <Image source={actionIcons.next} style={styles.controlIcon} resizeMode="contain" />
                 <Text style={styles.skipNextBtnText}>
-                  {isLastQuestion ? 'Finish →' : 'Next →'}
+                  {isLastQuestion ? 'Finish' : 'Next'}
                 </Text>
               </Pressable>
             </>
@@ -596,8 +727,9 @@ export function IntegratedTestScreen({
               style={styles.nextQuestionBtn}
               onPress={handleAdvanceQuestion}
             >
+              <Image source={actionIcons.next} style={styles.controlIcon} resizeMode="contain" />
               <Text style={styles.nextQuestionBtnText}>
-                {isLastQuestion ? 'See Checkpoint Result →' : 'Next Question →'}
+                {isLastQuestion ? 'See Checkpoint Result' : 'Next Question'}
               </Text>
             </Pressable>
           )}
@@ -610,6 +742,14 @@ export function IntegratedTestScreen({
 const styles = StyleSheet.create({
   container: {
     width: '100%',
+  },
+  controlIcon: {
+    width: 18,
+    height: 18,
+  },
+  feedbackIcon: {
+    width: 28,
+    height: 28,
   },
   headerRow: {
     flexDirection: 'row',
@@ -625,6 +765,9 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     borderWidth: 1,
     borderColor: Colors.border,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
   },
   exitBtnText: {
     fontSize: 12,
@@ -929,6 +1072,9 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: Colors.green,
     marginBottom: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
   },
   resultBannerTitleCorrect: {
     fontSize: 13,
@@ -947,6 +1093,9 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: Colors.danger,
     marginBottom: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
   },
   resultBannerTitleIncorrect: {
     fontSize: 13,
@@ -992,6 +1141,9 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     paddingVertical: 14,
     alignItems: 'center',
+    flexDirection: 'row',
+    justifyContent: 'center',
+    gap: 6,
   },
   skipNextBtnText: {
     color: Colors.ink,
@@ -1004,6 +1156,9 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     paddingVertical: 14,
     alignItems: 'center',
+    flexDirection: 'row',
+    justifyContent: 'center',
+    gap: 6,
   },
   nextQuestionBtnText: {
     color: Colors.white,
@@ -1018,9 +1173,13 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: Colors.border,
   },
-  summaryEmoji: {
-    fontSize: 48,
-    marginBottom: 8,
+  summaryMark: {
+    width: 12,
+    height: 12,
+    borderRadius: 6,
+    backgroundColor: Colors.green,
+    alignSelf: 'center',
+    marginBottom: 14,
   },
   summaryTitle: {
     fontSize: 22,

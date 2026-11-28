@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  Image,
   Pressable,
   StyleSheet,
   Text,
@@ -16,8 +17,6 @@ import {
 } from '../../constants/learnModules';
 import { Colors, brailleDotsToUnicode } from '../../constants/theme';
 import { useBle } from '../../hooks/useBle';
-import { useStt } from '../../hooks/useStt';
-import { normalizeGrade1Alphabet } from '../../services/brailleEncoder';
 import {
   getSavedVoiceLanguage,
   saveVoiceLanguage,
@@ -25,6 +24,7 @@ import {
   stopSpeaking,
   type VoiceLanguage,
 } from '../../services/voiceService';
+import { actionIcons } from '../../assets/icons';
 
 function brailleDotsToByte(dots: number[]): number {
   return dots.reduce((value, dot) => value + 2 ** (dot - 1), 0);
@@ -80,9 +80,7 @@ export function LearnModuleScreen({
       : 0;
 
   // Voice / TTS states
-  const [speaking, setSpeaking] = useState(false);
   const [autoSpeak, setAutoSpeak] = useState(true);
-  const [voiceCommandFeedback, setVoiceCommandFeedback] = useState('');
   const [hardwareCommandFeedback, setHardwareCommandFeedback] = useState('');
   const [voiceLanguage, setVoiceLanguage] = useState<VoiceLanguage>('English');
   const [showBleControls, setShowBleControls] = useState(false);
@@ -133,7 +131,6 @@ export function LearnModuleScreen({
   // Speak current learning item (reusing voiceService.speakLessonItem)
   const handlePlayVoice = useCallback(async () => {
     if (!selectedItem) return;
-    setSpeaking(true);
     try {
       await speakLessonItem(
         selectedItem.character,
@@ -142,19 +139,8 @@ export function LearnModuleScreen({
       );
     } catch {
       // Graceful fallback
-    } finally {
-      if (isMountedRef.current) {
-        setSpeaking(false);
-      }
     }
   }, [selectedItem, voiceLanguage]);
-
-  const handleStopVoice = useCallback(async () => {
-    await stopSpeaking();
-    if (isMountedRef.current) {
-      setSpeaking(false);
-    }
-  }, []);
 
   // Auto-speak when item changes (if autoSpeak is ON)
   useEffect(() => {
@@ -179,23 +165,23 @@ export function LearnModuleScreen({
     onPrevious();
   }, [onPrevious]);
 
-  const sendBrailleLetterRef = useRef<
-    ((character: string) => Promise<unknown>) | null
-  >(null);
   const bleStatusRef = useRef<string>('disconnected');
+  const sendPatternRef = useRef<((dots: readonly number[]) => Promise<unknown>) | null>(null);
 
-  // Repeat current item's voice (even if autoSpeak is off) and resend BLE byte for supported A-Z
+  // Repeat current item: replay voice and explicitly resend the active pattern.
   const handleRepeat = useCallback(() => {
     handlePlayVoice();
-    if (
-      bleStatusRef.current === 'connected' &&
-      selectedItem &&
-      selectedItem.supportsBle &&
-      sendBrailleLetterRef.current
-    ) {
-      sendBrailleLetterRef.current(selectedItem.character).catch(() => { });
+    if (bleStatusRef.current !== 'connected' || !selectedItem) return;
+    if (isNumbersModule) {
+      sendPatternRef.current?.([3, 4, 5, 6])
+        .then(() => sendPatternRef.current?.(selectedItem.braillePattern))
+        .catch(() => {});
+    } else if (isPrologue) {
+      sendPatternRef.current?.(selectedDots).catch(() => {});
+    } else if (selectedItem.supportsBle) {
+      sendPatternRef.current?.(selectedItem.braillePattern).catch(() => {});
     }
-  }, [handlePlayVoice, selectedItem]);
+  }, [handlePlayVoice, isNumbersModule, isPrologue, selectedDots, selectedItem]);
 
   const hardwareFeedbackTimerRef = useRef<ReturnType<typeof setTimeout> | null>(
     null,
@@ -241,7 +227,6 @@ export function LearnModuleScreen({
     connect: connectBle,
     disconnect: disconnectBle,
     clearError: clearBleError,
-    sendBrailleLetter,
   } = useBle({
     onHardwareCommand: handleHardwareCommand,
   });
@@ -260,20 +245,18 @@ export function LearnModuleScreen({
     },
     [sendBraillePattern],
   );
+  sendPatternRef.current = sendPattern;
 
   useEffect(() => {
-    sendBrailleLetterRef.current = sendBrailleLetter;
     bleStatusRef.current = bleStatus;
-  }, [sendBrailleLetter, bleStatus]);
+  }, [bleStatus]);
 
-  // Send Braille byte once whenever the active A-Z letter changes or BLE connects
+  // Send one pattern when the active item changes or BLE reconnects.
   const prevModuleIdRef = useRef<string>(module.id);
-  const prevBleStatusRef = useRef(bleStatus);
   const lastSyncedKeyRef = useRef<string | null>(null);
 
   useEffect(() => {
     if (bleStatus !== 'connected') {
-      prevBleStatusRef.current = bleStatus;
       lastSyncedKeyRef.current = null;
       return;
     }
@@ -282,91 +265,38 @@ export function LearnModuleScreen({
       prevModuleIdRef.current = module.id;
       lastSyncedKeyRef.current = null;
     }
+    if (!selectedItem) return;
 
-    if (prevBleStatusRef.current !== 'connected') {
-      prevBleStatusRef.current = 'connected';
-      lastSyncedKeyRef.current = null;
+    let dots: readonly number[] | null = null;
+    if (isPrologue) {
+      dots = selectedDots;
+    } else if (isNumbersModule) {
+      dots = [3, 4, 5, 6];
+    } else if (selectedItem.supportsBle) {
+      dots = selectedItem.braillePattern;
     }
 
-    if (
-      !selectedItem ||
-      !selectedItem.supportsBle ||
-      !normalizeGrade1Alphabet(selectedItem.character)
-    ) {
-      return;
-    }
+    const validDots =
+      dots?.filter((dot) => dot >= 1 && dot <= 6) ?? [];
+    if (dots !== null && dots.length !== validDots.length) return;
+    if (!dots) return;
+    if (dots.length === 0 && !isPrologue) return;
 
-    const syncKey = `${module.id}:${safeIndex}:${selectedItem.id}:${selectedItem.character}`;
+    const syncKey = isPrologue
+      ? `${module.id}:${safeIndex}:${dots.join('.')}`
+      : `${module.id}:${safeIndex}:${dots.join('.')}`;
     if (lastSyncedKeyRef.current === syncKey) {
       return;
     }
     lastSyncedKeyRef.current = syncKey;
-
-    sendBrailleLetter(selectedItem.character).catch(() => { });
-  }, [bleStatus, module.id, safeIndex, selectedItem, sendBrailleLetter]);
-
-  // STT voice navigation commands
-  const processVoiceCommand = useCallback(
-    (spokenText: string) => {
-      onLearningInteraction?.();
-      const lower = spokenText.trim().toLowerCase();
-      setVoiceCommandFeedback(`Heard: "${spokenText}"`);
-      setTimeout(() => {
-        if (isMountedRef.current) {
-          setVoiceCommandFeedback('');
-        }
-      }, 3000);
-
-      if (
-        lower.includes('next') ||
-        lower.includes('अगला') ||
-        lower.includes('आगे') ||
-        lower.includes('पुढे') ||
-        lower.includes('पुढील')
-      ) {
-        handleNextChar();
-      } else if (
-        lower.includes('previous') ||
-        lower.includes('prev') ||
-        lower.includes('back') ||
-        lower.includes('go back') ||
-        lower.includes('पिछला') ||
-        lower.includes('पीछे') ||
-        lower.includes('मागे') ||
-        lower.includes('मागील')
-      ) {
-        handlePrevChar();
-      } else if (
-        lower.includes('repeat') ||
-        lower.includes('again') ||
-        lower.includes('फिर से') ||
-        lower.includes('दोहराओ') ||
-        lower.includes('पुन्हा') ||
-        lower.includes('परत')
-      ) {
-        handleRepeat();
-      } else if (
-        lower.includes('stop') ||
-        lower.includes('रुको') ||
-        lower.includes('बंद') ||
-        lower.includes('थांबा')
-      ) {
-        handleStopVoice();
-      }
-    },
-    [handleNextChar, handlePrevChar, handleRepeat, handleStopVoice, onLearningInteraction],
-  );
-
-  const {
-    listening: isListeningCommand,
-    startListening: startCommandListening,
-    stopListening: stopCommandListening,
-    sttError: commandError,
-    available: sttAvailable,
-  } = useStt({
-    language: voiceLanguage,
-    onResult: (text) => processVoiceCommand(text),
-  });
+    if (isNumbersModule) {
+      sendPattern([3, 4, 5, 6])
+        .then(() => sendPattern(selectedItem.braillePattern))
+        .catch(() => {});
+    } else {
+      sendPattern(dots).catch(() => {});
+    }
+  }, [bleStatus, module.id, safeIndex, selectedItem, isPrologue, isNumbersModule, selectedDots, sendPattern]);
 
   const raisedDots = displayedDots.filter((d) => d >= 1 && d <= 6);
   const isLastItem = items.length > 0 && safeIndex === items.length - 1;
@@ -379,7 +309,6 @@ export function LearnModuleScreen({
         <Pressable
           onPress={() => {
             stopSpeaking().catch(() => { });
-            stopCommandListening().catch(() => { });
             onBackToGrid();
           }}
           style={styles.backBtn}
@@ -390,9 +319,12 @@ export function LearnModuleScreen({
         </Pressable>
 
         <View style={styles.headerCenter}>
-          <Text style={styles.moduleTitle} numberOfLines={1}>
-            {module.icon} {module.title}
-          </Text>
+          <View style={styles.moduleTitleRow}>
+            <Image source={module.icon} style={styles.moduleHeaderIcon} resizeMode="contain" />
+            <Text style={styles.moduleTitle} numberOfLines={1}>
+              {module.title}
+            </Text>
+          </View>
           {items.length > 0 && (
             <Text style={styles.itemCounter}>
               Item {safeIndex + 1} of {items.length} • {moduleLearntCount} learnt
@@ -415,7 +347,7 @@ export function LearnModuleScreen({
               bleStatus === 'connected' && styles.bleCompactTextConnected,
             ]}
           >
-            {bleStatus === 'connected' ? 'BLE ✓' : 'BLE'}
+            {bleStatus === 'connected' ? 'BLE ' : 'BLE'}
           </Text>
         </Pressable>
       </View>
@@ -469,7 +401,7 @@ export function LearnModuleScreen({
 
       {moduleCompletedBanner && (
         <View style={styles.completedBanner}>
-          <Text style={styles.completedBannerEmoji}>🎉</Text>
+          <Text style={styles.completedBannerEmoji}></Text>
           <View style={styles.completedBannerCopy}>
             <Text style={styles.completedBannerTitle}>
               {module.title} Complete!
@@ -496,7 +428,7 @@ export function LearnModuleScreen({
       {/* Empty / Missing Content State */}
       {items.length === 0 || !selectedItem ? (
         <View style={styles.emptyCard}>
-          <Text style={styles.emptyIcon}>{module.icon}</Text>
+          <Image source={module.icon} style={styles.emptyIcon} resizeMode="contain" />
           <Text style={styles.emptyTitle}>
             {module.title} Content Not Available Yet
           </Text>
@@ -506,7 +438,7 @@ export function LearnModuleScreen({
           </Text>
           <View style={styles.emptyActions}>
             <Pressable style={styles.refreshBtn} onPress={onRetry}>
-              <Text style={styles.refreshBtnText}>🔄 Refresh</Text>
+              <Text style={styles.refreshBtnText}> Refresh</Text>
             </Pressable>
             <Pressable style={styles.backToGridBtn} onPress={onBackToGrid}>
               <Text style={styles.backToGridBtnText}>← Back to Modules</Text>
@@ -531,7 +463,7 @@ export function LearnModuleScreen({
                     isItemLearnt && styles.learntStatusTextDone,
                   ]}
                 >
-                  {isItemLearnt ? '✓ Learnt' : 'Learning'}
+                  {isItemLearnt ? ' Learnt' : 'Learning'}
                 </Text>
               </View>
 
@@ -545,7 +477,7 @@ export function LearnModuleScreen({
                   onPress={handleToggleVoiceLanguage}
                 >
                   <Text style={styles.voiceLangPillText}>
-                    🗣️ {voiceLanguage}
+                     {voiceLanguage}
                   </Text>
                 </Pressable>
 
@@ -562,7 +494,7 @@ export function LearnModuleScreen({
                       autoSpeak && styles.autoSpeakPillTextActive,
                     ]}
                   >
-                    {autoSpeak ? '🔊 Auto: ON' : '🔈 Auto: OFF'}
+                    {autoSpeak ? ' Auto: ON' : ' Auto: OFF'}
                   </Text>
                 </Pressable>
               </View>
@@ -632,38 +564,6 @@ export function LearnModuleScreen({
                     </Text>
                   </View>
                 </View>
-                <Pressable
-                  style={[
-                    styles.patternSendButton,
-                    bleStatus !== 'connected' && styles.patternSendDisabled,
-                  ]}
-                  disabled={bleStatus !== 'connected'}
-                  onPress={async () => {
-                    onLearningInteraction?.();
-                    const pattern =
-                      numberSequenceStep === 0
-                        ? [3, 4, 5, 6]
-                        : selectedItem.braillePattern;
-                    if (await sendPattern(pattern)) {
-                      setNumberSequenceStep(numberSequenceStep === 0 ? 1 : 0);
-                    }
-                  }}
-                  accessibilityRole="button"
-                  accessibilityLabel={
-                    numberSequenceStep === 0
-                      ? 'Send number sign tactile cell'
-                      : `Send digit ${selectedItem.character} tactile cell`
-                  }
-                >
-                  <Text style={styles.patternSendText}>
-                    {numberSequenceStep === 0
-                      ? 'Send number sign'
-                      : `Send digit ${selectedItem.character}`}
-                  </Text>
-                </Pressable>
-                <Text style={styles.sequenceHint}>
-                  Send the number sign first, then send the digit as a separate cell.
-                </Text>
               </View>
             )}
 
@@ -718,27 +618,6 @@ export function LearnModuleScreen({
                 <Text style={styles.patternControlsHint}>
                   Tap dots 1–6 to change the practice cell.
                 </Text>
-                <Pressable
-                  style={[
-                    styles.patternSendButton,
-                    bleStatus !== 'connected' && styles.patternSendDisabled,
-                  ]}
-                  disabled={bleStatus !== 'connected'}
-                  onPress={() => {
-                    onLearningInteraction?.();
-                    sendPattern(selectedDots).catch((error) =>
-                      setPatternWriteError(
-                        error instanceof Error
-                          ? error.message
-                          : 'Could not send this tactile pattern.',
-                      ),
-                    );
-                  }}
-                  accessibilityRole="button"
-                  accessibilityLabel="Send selected Braille dots to device"
-                >
-                  <Text style={styles.patternSendText}>Send tactile pattern</Text>
-                </Pressable>
               </View>
             )}
             {!!patternWriteError && (
@@ -786,87 +665,6 @@ export function LearnModuleScreen({
               </View>
             )}
 
-            {isListeningCommand && (
-              <View style={styles.listeningBadge}>
-                <Text style={styles.listeningBadgeText}>
-                  {voiceLanguage === 'Marathi'
-                    ? 'म्हणा "पुढे", "मागे", "पुन्हा", किंवा "थांबा"'
-                    : voiceLanguage === 'Hindi'
-                      ? 'बोलें "अगला", "पिछला", "फिर से", या "रुको"'
-                      : 'Say "Next", "Previous", "Repeat", or "Stop"'}
-                </Text>
-              </View>
-            )}
-
-            <View style={styles.voiceToolbar}>
-              <Pressable
-                style={[styles.voiceActionBtn, styles.voicePlayBtn]}
-                onPress={handlePlayVoice}
-                accessibilityRole="button"
-                accessibilityLabel="Speak current item"
-                accessibilityState={{ busy: speaking }}
-              >
-                <Text style={styles.voiceActionIcon}>🔊</Text>
-                <Text style={styles.voiceActionText}>
-                  {speaking ? 'Speaking...' : 'Speak item'}
-                </Text>
-              </Pressable>
-
-              <Pressable
-                style={[
-                  styles.voiceActionBtn,
-                  styles.voiceStopBtn,
-                  !speaking && styles.voiceBtnMuted,
-                ]}
-                onPress={handleStopVoice}
-                accessibilityRole="button"
-                accessibilityLabel="Stop speech"
-                disabled={!speaking}
-              >
-                <Text style={styles.voiceActionIcon}>⏹️</Text>
-                <Text style={styles.voiceActionText}>Stop speech</Text>
-              </Pressable>
-
-              <Pressable
-                style={[
-                  styles.voiceActionBtn,
-                  styles.voiceCommandBtn,
-                  isListeningCommand && styles.voiceCommandBtnListening,
-                  !sttAvailable && styles.voiceBtnMuted,
-                ]}
-                onPress={() => {
-                  if (isListeningCommand) {
-                    stopCommandListening();
-                  } else {
-                    startCommandListening();
-                  }
-                }}
-                accessibilityRole="button"
-                accessibilityLabel={
-                  isListeningCommand
-                    ? 'Stop voice commands'
-                    : 'Start voice commands'
-                }
-                disabled={!sttAvailable}
-              >
-                <Text style={styles.voiceActionIcon}>🎙️</Text>
-                <Text style={styles.voiceActionText}>
-                  {isListeningCommand
-                    ? 'Stop commands'
-                    : sttAvailable
-                      ? 'Voice commands'
-                      : 'Voice unavailable'}
-                </Text>
-              </Pressable>
-            </View>
-
-            {!!voiceCommandFeedback && (
-              <View style={styles.feedbackBadge}>
-                <Text style={styles.feedbackBadgeText}>
-                  {voiceCommandFeedback}
-                </Text>
-              </View>
-            )}
 
             {!!hardwareCommandFeedback && (
               <View style={styles.feedbackBadge}>
@@ -874,10 +672,6 @@ export function LearnModuleScreen({
                   {hardwareCommandFeedback}
                 </Text>
               </View>
-            )}
-
-            {!!commandError && (
-              <Text style={styles.commandErrorText}>{commandError}</Text>
             )}
 
             {/* Primary Previous / Repeat / Next Controls */}
@@ -892,7 +686,8 @@ export function LearnModuleScreen({
                 accessibilityRole="button"
                 accessibilityLabel="Previous item"
               >
-                <Text style={styles.navBtnText}>← Previous</Text>
+                <Image source={actionIcons.back} style={styles.controlIcon} resizeMode="contain" />
+                <Text style={styles.navBtnText}>Previous</Text>
               </Pressable>
 
               <Pressable
@@ -901,6 +696,7 @@ export function LearnModuleScreen({
                 accessibilityRole="button"
                 accessibilityLabel="Repeat item"
               >
+                <Image source={actionIcons.repeat} style={styles.controlIcon} resizeMode="contain" />
                 <Text style={styles.repeatBtnText}>Repeat</Text>
               </Pressable>
 
@@ -910,11 +706,12 @@ export function LearnModuleScreen({
                 accessibilityRole="button"
                 accessibilityLabel={isLastItem ? 'Finish module' : 'Next item'}
               >
+                <Image source={actionIcons.next} style={styles.controlIcon} resizeMode="contain" />
                 <Text style={styles.nextBtnText}>
                   {isLastItem
                     ? isAlphabetsModule
-                      ? 'Finish ✓'
-                      : 'Complete ✓'
+                      ? 'Finish '
+                      : 'Complete '
                     : 'Next →'}
                 </Text>
               </Pressable>
@@ -969,7 +766,7 @@ export function LearnModuleScreen({
                   </Text>
                   {isDone && (
                     <View style={styles.sequenceDoneBadge}>
-                      <Text style={styles.sequenceDoneBadgeText}>✓</Text>
+                      <Text style={styles.sequenceDoneBadgeText}></Text>
                     </View>
                   )}
                 </Pressable>
@@ -1014,6 +811,16 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: '800',
     color: Colors.ink,
+  },
+  moduleTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 7,
+  },
+  moduleHeaderIcon: {
+    width: 30,
+    height: 30,
   },
   itemCounter: {
     fontSize: 11,
@@ -1135,7 +942,8 @@ const styles = StyleSheet.create({
     marginTop: 8,
   },
   emptyIcon: {
-    fontSize: 42,
+    width: 64,
+    height: 64,
     marginBottom: 10,
   },
   emptyTitle: {
@@ -1556,9 +1364,16 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     paddingVertical: 13,
     alignItems: 'center',
+    flexDirection: 'row',
+    justifyContent: 'center',
+    gap: 6,
   },
   navBtnDisabled: {
     opacity: 0.4,
+  },
+  controlIcon: {
+    width: 18,
+    height: 18,
   },
   navBtnText: {
     fontSize: 13,
@@ -1571,6 +1386,9 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     paddingVertical: 13,
     alignItems: 'center',
+    flexDirection: 'row',
+    justifyContent: 'center',
+    gap: 6,
     borderWidth: 1,
     borderColor: Colors.blue,
   },
@@ -1585,6 +1403,9 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     paddingVertical: 13,
     alignItems: 'center',
+    flexDirection: 'row',
+    justifyContent: 'center',
+    gap: 6,
   },
   nextBtnText: {
     fontSize: 13,

@@ -381,7 +381,7 @@ describe('BleService & LearnScreen Hardware Synchronization', () => {
         renderer!.root.findAll(
           (n) =>
             Array.isArray(n.props.children) &&
-            n.props.children.join('').includes('Item 2 of 5'),
+            n.props.children.join('').includes('Item 2 of 26'),
         ).length,
       ).toBeGreaterThan(0);
       expect(mockWriteWithResponse).toHaveBeenCalledTimes(2);
@@ -403,7 +403,7 @@ describe('BleService & LearnScreen Hardware Synchronization', () => {
         renderer!.root.findAll(
           (n) =>
             Array.isArray(n.props.children) &&
-            n.props.children.join('').includes('Item 1 of 5'),
+            n.props.children.join('').includes('Item 1 of 26'),
         ).length,
       ).toBeGreaterThan(0);
       expect(mockWriteWithResponse).toHaveBeenCalledTimes(3);
@@ -448,7 +448,7 @@ describe('BleService & LearnScreen Hardware Synchronization', () => {
         'AQ==',
       );
 
-      // Navigate to index 2 ('C' = 'CQ=='), then index 3 ('1' = non-alphabet -> NO write)
+      // Navigate to index 2 ('C' = 'CQ==')
       await ReactTestRenderer.act(async () => {
         mockActiveMonitorCb?.(null, {
           value: NodeBuffer.from('NEXT', 'utf8').toString('base64'),
@@ -468,21 +468,13 @@ describe('BleService & LearnScreen Hardware Synchronization', () => {
       );
 
       const writesAtC = mockWriteWithResponse.mock.calls.length;
-      await ReactTestRenderer.act(async () => {
-        mockActiveMonitorCb?.(null, {
-          value: NodeBuffer.from('NEXT', 'utf8').toString('base64'),
-        });
-        await flushPromises();
-      });
-      // Item '1' must NOT trigger a BLE write
-      expect(mockWriteWithResponse).toHaveBeenCalledTimes(writesAtC);
 
-      // Switch to Numbers module -> must NOT write over BLE
+      // Switch to Numbers module -> automatically sends number sign, then digit
       await ReactTestRenderer.act(async () => {
         renderer!.update(renderLearn('numbers'));
         await flushPromises();
       });
-      expect(mockWriteWithResponse).toHaveBeenCalledTimes(writesAtC);
+      expect(mockWriteWithResponse.mock.calls.length).toBe(writesAtC + 2);
 
       // Switch back to Alphabets and verify unexpected disconnect + reconnect re-syncs 'A'
       await ReactTestRenderer.act(async () => {

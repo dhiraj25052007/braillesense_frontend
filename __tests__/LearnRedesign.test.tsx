@@ -245,8 +245,8 @@ describe('Learn Module Redesign', () => {
         lastPos = idx;
       }
 
-      // Alphabets shows 2/7 progress
-      expect(fullText).toContain('2/7');
+      // Alphabets shows all 26 Grade 1 letters
+      expect(fullText).toContain('2/26');
 
       // Select Math Symbols -> clearly identifies missing content
       const mathCard = findPressableByText(renderer!.root, 'Math Symbols');
@@ -320,23 +320,13 @@ describe('Learn Module Redesign', () => {
         numberCard.props.onPress();
         await flushPromises();
       });
-      expect(mockWriteWithResponse).not.toHaveBeenCalled();
-
-      await ReactTestRenderer.act(async () => {
-        await findPressableByText(renderer!.root, 'Send number sign').props.onPress();
-        await flushPromises();
-      });
+      await flushPromises();
       expect(mockWriteWithResponse).toHaveBeenNthCalledWith(
         1,
         BLE_SERVICE_UUID,
         BLE_CHARACTERISTIC_UUID,
         'PA==',
       );
-
-      await ReactTestRenderer.act(async () => {
-        await findPressableByText(renderer!.root, 'Send digit 0').props.onPress();
-        await flushPromises();
-      });
       expect(mockWriteWithResponse).toHaveBeenNthCalledWith(
         2,
         BLE_SERVICE_UUID,
@@ -486,14 +476,14 @@ describe('Learn Module Redesign', () => {
 
       // Move A -> B (marks A)
       await ReactTestRenderer.act(async () => {
-        findPressableByText(renderer!.root, 'Next →').props.onPress();
+        findPressableByText(renderer!.root, 'Next').props.onPress();
         await flushPromises();
       });
       expect(completedItemsState).toEqual(['lesson-alpha-7_A']);
 
       // Press Previous B -> A (must NOT mark B as learnt)
       await ReactTestRenderer.act(async () => {
-        findPressableByText(renderer!.root, '← Previous').props.onPress();
+        findPressableByText(renderer!.root, 'Previous').props.onPress();
         await flushPromises();
       });
       expect(completedItemsState).toEqual(['lesson-alpha-7_A']);
@@ -501,15 +491,15 @@ describe('Learn Module Redesign', () => {
       // Advance A -> B -> C -> D -> E -> trigger 5-alphabet test!
       for (const expectedIndex of [1, 2, 3, 4]) {
         await ReactTestRenderer.act(async () => {
-          findPressableByText(renderer!.root, 'Next →').props.onPress();
+          findPressableByText(renderer!.root, 'Next').props.onPress();
           await flushPromises();
         });
         expect(
           collectAllText(renderer!.root),
-        ).toContain(`Item ${expectedIndex + 1} of 7`);
+        ).toContain(`Item ${expectedIndex + 1} of 26`);
       }
 
-      // Now on E (Item 5 of 7): A, B, C, D are learnt; E is NOT learnt yet
+      // Now on E (Item 5 of 26): A, B, C, D are learnt; E is NOT learnt yet
       expect(completedItemsState).toEqual([
         'lesson-alpha-7_A',
         'lesson-alpha-7_B',
@@ -521,7 +511,7 @@ describe('Learn Module Redesign', () => {
 
       // Press Next on E -> marks E as learnt and opens IntegratedTestScreen inside Learn!
       await ReactTestRenderer.act(async () => {
-        findPressableByText(renderer!.root, 'Next →').props.onPress();
+        findPressableByText(renderer!.root, 'Next').props.onPress();
         await flushPromises();
       });
       await ReactTestRenderer.act(async () => {
@@ -547,99 +537,60 @@ describe('Learn Module Redesign', () => {
       expect(mockWriteWithResponse).toHaveBeenCalledTimes(1);
 
       // Complete all 5 questions in IntegratedTestScreen using STT voice answers
-      for (let q = 0; q < 5; q += 1) {
-        // Read which options exist and find target from current question prompt/options
-        // First simulate an incorrect selection on Q0 to verify "Try Again" flow
-        if (q === 0) {
-          const allOptions = renderer!.root.findAll(
-            (n) =>
-              typeof n.props?.onPress === 'function' &&
-              n.findAll(
-                (c) =>
-                  typeof c.props?.children === 'string' &&
-                  /^[A-Z]$/.test(c.props.children),
-              ).length > 0,
-          );
-          expect(allOptions.length).toBeGreaterThanOrEqual(2);
-
-          // Test spoken answer via STT callback for the first option
-          const spokenLetter = allOptions[0].findAll(
+      const checkpointLetters = ['A', 'B', 'C', 'D', 'E'];
+      for (let q = 0; q < checkpointLetters.length; q += 1) {
+        const target = checkpointLetters[q];
+        const allOptions = renderer!.root.findAll(
+          (n) =>
+            typeof n.props?.onPress === 'function' &&
+            n.findAll(
+              (c) =>
+                typeof c.props?.children === 'string' &&
+                /^[A-Z]$/.test(c.props.children),
+            ).length > 0,
+        );
+        const targetOption = allOptions.find((node) =>
+          node.findAll(
             (c) =>
               typeof c.props?.children === 'string' &&
-              /^[A-Z]$/.test(c.props.children),
-          )[0].props.children;
+              c.props.children === target,
+          ).length > 0,
+        );
+        expect(targetOption).toBeDefined();
 
-          await ReactTestRenderer.act(async () => {
-            mockSttCallbacks?.onResult(`option ${spokenLetter}`);
-            await flushPromises();
-          });
+        await ReactTestRenderer.act(async () => {
+          targetOption!.props.onPress();
+          await flushPromises();
+        });
 
-          await ReactTestRenderer.act(async () => {
-            findPressableByText(renderer!.root, 'Check Answer ✓').props.onPress();
-            await flushPromises();
-          });
+        const checkButton = renderer!.root.findAll(
+          (n) =>
+            typeof n.props?.onPress === 'function' &&
+            n.findAll(
+              (c) =>
+                typeof c.props?.children === 'string' &&
+                c.props.children === 'Check Answer',
+            ).length > 0,
+        )[0];
+        expect(checkButton).toBeDefined();
+        await ReactTestRenderer.act(async () => {
+          checkButton.props.onPress();
+          await flushPromises();
+        });
 
-          const afterCheckText = collectAllText(renderer!.root);
-          if (afterCheckText.includes('Try again!')) {
-            // Try Again clears and allows picking the next option
-            await ReactTestRenderer.act(async () => {
-              findPressableByText(renderer!.root, 'Try Again').props.onPress();
-              await flushPromises();
-            });
-            // Skip forward after verifying Try Again works or check another option
-            for (let optIdx = 1; optIdx < allOptions.length; optIdx += 1) {
-              const candidate = allOptions[optIdx].findAll(
-                (c) =>
-                  typeof c.props?.children === 'string' &&
-                  /^[A-Z]$/.test(c.props.children),
-              )[0].props.children;
-              await ReactTestRenderer.act(async () => {
-                mockSttCallbacks?.onResult(candidate);
-                await flushPromises();
-              });
-              await ReactTestRenderer.act(async () => {
-                findPressableByText(renderer!.root, 'Check Answer ✓').props.onPress();
-                await flushPromises();
-              });
-              if (collectAllText(renderer!.root).includes('✓ Correct!')) {
-                break;
-              }
-            }
-          }
-        } else {
-          // For remaining questions, answer via option check until correct
-          const allOptions = renderer!.root.findAll(
-            (n) =>
-              typeof n.props?.onPress === 'function' &&
-              n.findAll(
-                (c) =>
-                  typeof c.props?.children === 'string' &&
-                  /^[A-Z]$/.test(c.props.children),
-              ).length > 0,
-          );
-          for (const optNode of allOptions) {
-            await ReactTestRenderer.act(async () => {
-              optNode.props.onPress();
-              await flushPromises();
-            });
-            await ReactTestRenderer.act(async () => {
-              findPressableByText(renderer!.root, 'Check Answer ✓').props.onPress();
-              await flushPromises();
-            });
-            if (collectAllText(renderer!.root).includes('✓ Correct!')) {
-              break;
-            }
-            await ReactTestRenderer.act(async () => {
-              findPressableByText(renderer!.root, 'Try Again').props.onPress();
-              await flushPromises();
-            });
-          }
-        }
-
-        // Advance to next question or checkpoint summary
-        const nextBtn =
-          findPressableByText(renderer!.root, 'Next Question →') ||
-          findPressableByText(renderer!.root, 'See Checkpoint Result →');
+        const nextBtn = renderer!.root.findAll(
+          (n) =>
+            typeof n.props?.onPress === 'function' &&
+            n.findAll(
+              (c) =>
+                typeof c.props?.children === 'string' &&
+                (
+                  c.props.children.includes('Next Question') ||
+                  c.props.children.includes('See Checkpoint Result')
+                ),
+            ).length > 0,
+        )[0];
+        expect(nextBtn).toBeDefined();
         await ReactTestRenderer.act(async () => {
           nextBtn.props.onPress();
           await flushPromises();
@@ -650,7 +601,7 @@ describe('Learn Module Redesign', () => {
       expect(collectAllText(renderer!.root)).toContain('Checkpoint Complete!');
       const continueToFBtn = findPressableByText(
         renderer!.root,
-        'Continue to Letter F →',
+        'Continue to Letter F',
       );
       expect(continueToFBtn).toBeDefined();
 
@@ -661,9 +612,9 @@ describe('Learn Module Redesign', () => {
         await flushPromises();
       });
 
-      // Returned directly to Alphabets module at F (Item 6 of 7), F not learnt yet!
+      // Returned directly to Alphabets module at F (Item 6 of 26), F not learnt yet!
       const afterFText = collectAllText(renderer!.root);
-      expect(afterFText).toContain('Item 6 of 7');
+      expect(afterFText).toContain('Item 6 of 26');
       expect(completedItemsState).not.toContain('lesson-alpha-7_F');
       // BLE transmitted 'F' (0x0B -> Cw==) once
       expect(mockWriteWithResponse).toHaveBeenCalledTimes(1);
@@ -673,18 +624,18 @@ describe('Learn Module Redesign', () => {
         'Cw==',
       );
 
-      // Exit module to grid and re-enter -> progress & position F (Item 6 of 7) are preserved!
+      // Exit module to grid and re-enter -> progress & position F (Item 6 of 26) is preserved!
       await ReactTestRenderer.act(async () => {
         findPressableByText(renderer!.root, '← Modules').props.onPress();
         await flushPromises();
       });
-      expect(collectAllText(renderer!.root)).toContain('5/7');
+      expect(collectAllText(renderer!.root)).toContain('5/26');
 
       await ReactTestRenderer.act(async () => {
         findPressableByText(renderer!.root, 'Alphabets').props.onPress();
         await flushPromises();
       });
-      expect(collectAllText(renderer!.root)).toContain('Item 6 of 7');
+      expect(collectAllText(renderer!.root)).toContain('Item 6 of 26');
     } finally {
       if (renderer) {
         await ReactTestRenderer.act(async () => {

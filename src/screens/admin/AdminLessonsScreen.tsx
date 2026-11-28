@@ -50,7 +50,7 @@ export function AdminLessonsScreen({
         </View>
       ) : lessons.length === 0 ? (
         <View style={styles.emptyCard}>
-          <Text style={styles.emptyIcon}>📭</Text>
+          <Text style={styles.emptyIcon}></Text>
           <Text style={styles.emptyTitle}>No lessons created yet</Text>
           <Text style={styles.emptySubtitle}>
             Tap "+ Add Lesson" to create your first Braille lesson.
@@ -132,7 +132,7 @@ export function AdminLessonsScreen({
                 style={styles.editBtn}
                 onPress={() => onOpenEdit(lesson)}
               >
-                <Text style={styles.editBtnText}>✏️ Edit</Text>
+                <Text style={styles.editBtnText}> Edit</Text>
               </Pressable>
 
               {/* Publish Toggle Action */}

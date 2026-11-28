@@ -33,7 +33,7 @@ export function AdminProfileScreen({
 
       <View style={styles.profileHero}>
         <View style={styles.profileAvatar}>
-          <Text style={styles.profileAvatarText}>🛡️</Text>
+          <Text style={styles.profileAvatarText}></Text>
         </View>
         <Text style={styles.profileName}>{user.name}</Text>
         <Text style={styles.profileEmail}>{user.email}</Text>
@@ -88,7 +88,7 @@ export function AdminProfileScreen({
           <ActivityIndicator color="#FFFFFF" />
         ) : (
           <Text style={styles.verifyButtonText}>
-            🔒 Test Admin JWT Permissions (/api/auth/admin-test)
+             Test Admin JWT Permissions (/api/auth/admin-test)
           </Text>
         )}
       </Pressable>

@@ -79,6 +79,8 @@ import type {
   LearningSessionInput,
   LearningModuleId,
   LearningModuleStatus,
+  LearningModulePosition,
+  LearningCheckpoint,
 } from './types';
 
 export type {
@@ -108,6 +110,8 @@ export type {
   LearningSessionInput,
   LearningModuleId,
   LearningModuleStatus,
+  LearningModulePosition,
+  LearningCheckpoint,
 };
 
 type LoginResponse = {
@@ -213,6 +217,29 @@ export async function completeLearningModule(moduleId: LearningModuleId) {
   }>('/api/children/me/progress/modules/complete', {
     method: 'POST',
     body: { moduleId },
+    authenticated: true,
+  });
+}
+
+export async function saveLearningModulePosition(
+  moduleId: LearningModuleId,
+  currentIndex: number,
+  currentItemId: string | null,
+  completed = false,
+  updatedAt = new Date().toISOString(),
+  checkpoint?: LearningCheckpoint | null,
+) {
+  return request<{
+    message: string;
+    progress: {
+      completedModules: LearningModuleId[];
+      unlockedModules: LearningModuleId[];
+      modules: LearningModuleStatus[];
+      moduleProgress: LearningModulePosition[];
+    };
+  }>(`/api/children/me/progress/modules/${moduleId}`, {
+    method: 'PUT',
+    body: { currentIndex, currentItemId, completed, updatedAt, checkpoint },
     authenticated: true,
   });
 }

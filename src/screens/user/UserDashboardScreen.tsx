@@ -1,7 +1,8 @@
 import React from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SectionTitle } from '../../components/SectionTitle';
 import { Colors, brailleDotsToUnicode } from '../../constants/theme';
+import { moduleIcons } from '../../assets/icons';
 import type {
   LearningDashboard,
   LearningModuleId,
@@ -10,6 +11,7 @@ import type {
   LessonItem,
   UserTab,
 } from '../../types';
+import type { ImageSourcePropType } from 'react-native';
 
 export type UserDashboardScreenProps = {
   lessons: Lesson[];
@@ -26,7 +28,7 @@ const CATEGORIES: {
   moduleId: LearningModuleId;
   title: string;
   subtitle: string;
-  emoji: string;
+  icon: ImageSourcePropType;
   color: string;
 }[] = [
   {
@@ -34,7 +36,7 @@ const CATEGORIES: {
     moduleId: 'alphabets',
     title: 'Meet the Letters',
     subtitle: 'Learn A to Z',
-    emoji: '🔤',
+    icon: moduleIcons.alphabets,
     color: Colors.purpleLight,
   },
   {
@@ -42,7 +44,7 @@ const CATEGORIES: {
     moduleId: 'numbers',
     title: 'Number Explorer',
     subtitle: 'Discover 0 to 9',
-    emoji: '🔢',
+    icon: moduleIcons.numbers,
     color: Colors.blueLight,
   },
   {
@@ -50,7 +52,7 @@ const CATEGORIES: {
     moduleId: 'small_words',
     title: 'Little Words',
     subtitle: 'Read your first words',
-    emoji: '📖',
+    icon: moduleIcons.smallWords,
     color: Colors.mint,
   },
   {
@@ -58,7 +60,7 @@ const CATEGORIES: {
     moduleId: 'prologue',
     title: 'Prologue',
     subtitle: 'Get to know the Braille cell',
-    emoji: '🟠',
+    icon: moduleIcons.prologue,
     color: Colors.yellowLight,
   },
 ];
@@ -90,7 +92,7 @@ export function UserDashboardScreen({
       <View style={styles.welcomeCard}>
         <View style={styles.welcomeCopy}>
           <Text style={styles.welcomeEyebrow}>YOUR LEARNING ADVENTURE</Text>
-          <Text style={styles.welcomeTitle}>Hello, little star! ✨</Text>
+          <Text style={styles.welcomeTitle}>Hello, little star! </Text>
           <Text style={styles.welcomeDescription}>
             Every dot you learn brings a new discovery.
           </Text>
@@ -109,7 +111,7 @@ export function UserDashboardScreen({
             <Text style={styles.mascotEmoji}>🦊</Text>
           </View>
           <View style={styles.mascotSparkle}>
-            <Text>✦</Text>
+            <Text></Text>
           </View>
         </View>
 
@@ -128,7 +130,7 @@ export function UserDashboardScreen({
         </View>
 
         <View style={[styles.statCard, { backgroundColor: Colors.mint }]}>
-          <Text style={styles.statEmoji}>📚</Text>
+          <Text style={styles.statEmoji}>📖</Text>
           <Text style={styles.statNumber}>{completedCount}</Text>
           <Text style={styles.statLabel}>Items learned</Text>
         </View>
@@ -159,7 +161,7 @@ export function UserDashboardScreen({
 
       <View style={styles.goalCard}>
         <View style={styles.goalIcon}>
-          <Text style={styles.goalEmoji}>🔤</Text>
+          <Text style={styles.goalEmoji}>🎯</Text>
         </View>
 
         <View style={styles.goalContent}>
@@ -236,7 +238,7 @@ export function UserDashboardScreen({
                 onNavigateTab('Learn');
               }}
             >
-              <Text style={styles.lessonEmoji}>{catItem.emoji}</Text>
+              <Image source={catItem.icon} style={styles.lessonEmoji} resizeMode="contain" />
               <Text style={styles.lessonTitle}>{catItem.title}</Text>
               <Text style={styles.lessonSubtitle}>{catItem.subtitle}</Text>
               <View style={styles.lessonBottom}>
@@ -289,7 +291,7 @@ export function UserDashboardScreen({
 
       {/* Encouragement Card */}
       <View style={styles.encouragementCard}>
-        <Text style={styles.encouragementEmoji}>🌈</Text>
+        <Text style={styles.encouragementEmoji}></Text>
         <View style={styles.encouragementCopy}>
           <Text style={styles.encouragementTitle}>You're doing great!</Text>
           <Text style={styles.encouragementText}>
@@ -559,7 +561,8 @@ const styles = StyleSheet.create({
     padding: 14,
   },
   lessonEmoji: {
-    fontSize: 28,
+    width: 42,
+    height: 42,
     marginBottom: 6,
   },
   lessonTitle: {

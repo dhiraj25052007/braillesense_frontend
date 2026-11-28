@@ -42,7 +42,7 @@ export function LessonDetailModal({
               {lesson.title}
             </Text>
             <Pressable onPress={onClose} style={styles.closeBtn}>
-              <Text style={styles.closeBtnText}>✕</Text>
+              <Text style={styles.closeBtnText}></Text>
             </Pressable>
           </View>
 
@@ -112,7 +112,7 @@ export function LessonDetailModal({
                 onEdit(lesson);
               }}
             >
-              <Text style={styles.editBtnText}>✏️ Edit Lesson</Text>
+              <Text style={styles.editBtnText}> Edit Lesson</Text>
             </Pressable>
 
             {/* Toggle Publish Action */}

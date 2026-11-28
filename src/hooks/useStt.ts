@@ -23,9 +23,17 @@ export type UseSttOptions = {
   language?: VoiceLanguage;
   onResult?: (text: string) => void;
   onError?: (error: string) => void;
+  autoRestart?: boolean;
+  maxDurationMs?: number;
 };
 
-export function useStt({ language = 'English', onResult, onError }: UseSttOptions = {}) {
+export function useStt({
+  language = 'English',
+  onResult,
+  onError,
+  autoRestart = false,
+  maxDurationMs = 45000,
+}: UseSttOptions = {}) {
   const [listening, setListening] = useState(false);
   const [partialResult, setPartialResult] = useState('');
   const [sttError, setSttError] = useState('');
@@ -33,12 +41,20 @@ export function useStt({ language = 'English', onResult, onError }: UseSttOption
 
   const mountedRef = useRef(true);
   const listeningRef = useRef(false);
+  const acceptedRef = useRef(false);
+  const sessionStartedRef = useRef(0);
+  const restartTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Stable callback refs so initialiseSttListeners doesn't need to re-run
   const onResultRef = useRef(onResult);
   const onErrorRef = useRef(onError);
+  const restartListeningRef = useRef<(() => Promise<void>) | null>(null);
+  const autoRestartRef = useRef(autoRestart);
+  const maxDurationRef = useRef(maxDurationMs);
   useEffect(() => { onResultRef.current = onResult; }, [onResult]);
   useEffect(() => { onErrorRef.current = onError; }, [onError]);
+  useEffect(() => { autoRestartRef.current = autoRestart; }, [autoRestart]);
+  useEffect(() => { maxDurationRef.current = maxDurationMs; }, [maxDurationMs]);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -46,6 +62,7 @@ export function useStt({ language = 'English', onResult, onError }: UseSttOption
     initialiseSttListeners({
       onResult: (text) => {
         if (!mountedRef.current) return;
+        acceptedRef.current = true;
         setPartialResult(text);
         setListening(false);
         listeningRef.current = false;
@@ -58,16 +75,37 @@ export function useStt({ language = 'English', onResult, onError }: UseSttOption
         setListening(false);
         listeningRef.current = false;
         onErrorRef.current?.(friendly);
+        if (
+          autoRestartRef.current &&
+          !acceptedRef.current &&
+          Date.now() - sessionStartedRef.current < maxDurationRef.current
+        ) {
+          if (restartTimerRef.current) clearTimeout(restartTimerRef.current);
+          restartTimerRef.current = setTimeout(() => {
+            restartListeningRef.current?.().catch(() => {});
+          }, 500);
+        }
       },
       onEnd: () => {
         if (!mountedRef.current) return;
         setListening(false);
         listeningRef.current = false;
+        if (
+          autoRestartRef.current &&
+          !acceptedRef.current &&
+          Date.now() - sessionStartedRef.current < maxDurationRef.current
+        ) {
+          if (restartTimerRef.current) clearTimeout(restartTimerRef.current);
+          restartTimerRef.current = setTimeout(() => {
+            restartListeningRef.current?.().catch(() => {});
+          }, 500);
+        }
       },
     });
 
     return () => {
       mountedRef.current = false;
+      if (restartTimerRef.current) clearTimeout(restartTimerRef.current);
       destroySttListeners().catch(() => {});
     };
   }, []); // mount once only
@@ -82,6 +120,8 @@ export function useStt({ language = 'English', onResult, onError }: UseSttOption
 
     if (listeningRef.current) return; // prevent double-start
 
+    acceptedRef.current = false;
+    sessionStartedRef.current = Date.now();
     setSttError('');
     setPartialResult('');
 
@@ -98,8 +138,11 @@ export function useStt({ language = 'English', onResult, onError }: UseSttOption
       listeningRef.current = true;
     }
   }, [available, language]);
+  restartListeningRef.current = startListening;
 
   const stopListening = useCallback(async () => {
+    acceptedRef.current = true;
+    if (restartTimerRef.current) clearTimeout(restartTimerRef.current);
     await rawStop();
     if (mountedRef.current) {
       setListening(false);

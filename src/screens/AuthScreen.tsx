@@ -141,7 +141,7 @@ export default function AuthScreen({
             </View>
 
             <View style={styles.illustration}>
-              <Text style={styles.illustrationEmoji}>🌈</Text>
+              <Text style={styles.illustrationEmoji}></Text>
               <View style={styles.dotRow}>
                 {[1, 2, 3, 4, 5, 6].map((dot) => (
                   <View key={dot} style={styles.brailleDot} />

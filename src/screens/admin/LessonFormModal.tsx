@@ -169,7 +169,7 @@ export function LessonFormModal({
               )}
             </View>
             <Pressable style={styles.closeBtn} onPress={onClose}>
-              <Text style={styles.closeBtnText}>✕ Close</Text>
+              <Text style={styles.closeBtnText}> Close</Text>
             </Pressable>
           </View>
 
@@ -370,7 +370,7 @@ export function LessonFormModal({
                     isPublished && styles.checkboxActive,
                   ]}
                 >
-                  {isPublished && <Text style={styles.checkmark}>✓</Text>}
+                  {isPublished && <Text style={styles.checkmark}></Text>}
                 </Pressable>
                 <Text style={styles.checkboxLabel}>
                   Publish immediately (make visible to learners)

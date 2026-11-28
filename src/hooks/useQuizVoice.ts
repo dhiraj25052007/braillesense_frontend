@@ -20,12 +20,14 @@ export type UseQuizVoiceOptions = {
   currentQuestion: TestQuestion | undefined;
   onOptionMatched: (questionId: string, optionId: string, label: string) => void;
   speakOnMatch?: boolean;
+  autoRestart?: boolean;
 };
 
 export function useQuizVoice({
   currentQuestion,
   onOptionMatched,
   speakOnMatch = true,
+  autoRestart = false,
 }: UseQuizVoiceOptions) {
   const [voiceLanguage, setVoiceLanguage] = useState<VoiceLanguage>('English');
   const [voiceAnswerFeedback, setVoiceAnswerFeedback] = useState('');
@@ -52,8 +54,10 @@ export function useQuizVoice({
 
   const currentQuestionRef = useRef(currentQuestion);
   const onOptionMatchedRef = useRef(onOptionMatched);
+  const recognitionQuestionIdRef = useRef<string | null>(null);
   useEffect(() => {
     currentQuestionRef.current = currentQuestion;
+    recognitionQuestionIdRef.current = null;
   }, [currentQuestion]);
   useEffect(() => {
     onOptionMatchedRef.current = onOptionMatched;
@@ -62,7 +66,7 @@ export function useQuizVoice({
   const handleSpokenSpeechResult = useCallback(
     async (spokenRaw: string) => {
       const q = currentQuestionRef.current;
-      if (!q) {
+      if (!q || recognitionQuestionIdRef.current !== q._id) {
         return;
       }
 
@@ -101,12 +105,14 @@ export function useQuizVoice({
   const {
     listening: isListeningAnswer,
     startListening: rawStartListening,
-    stopListening: stopListeningAnswer,
+    stopListening: rawStopListening,
     sttError: voiceError,
     clearError: clearVoiceError,
     available: sttAvailable,
   } = useStt({
     language: voiceLanguage,
+    autoRestart,
+    maxDurationMs: 45000,
     onResult: (text) => {
       handleSpokenSpeechResult(text);
     },
@@ -115,8 +121,16 @@ export function useQuizVoice({
   // Ensure any ongoing TTS is stopped before opening the microphone.
   const startListeningAnswer = useCallback(async () => {
     await stopSpeaking().catch(() => {});
+    if (currentQuestionRef.current) {
+      recognitionQuestionIdRef.current = currentQuestionRef.current._id;
+    }
     await rawStartListening();
   }, [rawStartListening]);
+
+  const stopListeningAnswer = useCallback(async () => {
+    recognitionQuestionIdRef.current = null;
+    await rawStopListening();
+  }, [rawStopListening]);
 
   const clearVoiceFeedback = useCallback(() => {
     setVoiceAnswerFeedback('');

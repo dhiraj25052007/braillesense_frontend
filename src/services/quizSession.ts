@@ -22,6 +22,53 @@ export type CheckpointQuiz = {
   questions: CheckpointQuestion[];
 };
 
+export function buildCheckpointQuiz(
+  batchItems: LearnModuleItem[],
+  moduleId: 'alphabets' | 'numbers',
+  options: { shuffleQuestions?: boolean } = {},
+): CheckpointQuiz {
+  const orderedBatch = options.shuffleQuestions
+    ? shuffleArray(batchItems)
+    : [...batchItems];
+  const first = batchItems[0]?.character ?? '';
+  const last = batchItems[batchItems.length - 1]?.character ?? first;
+  const batchLabel = first === last ? first : `${first}–${last}`;
+  const isNumbers = moduleId === 'numbers';
+
+  const questions: CheckpointQuestion[] = orderedBatch.map((item, idx) => {
+    const target = item.character.trim();
+    const pool = isNumbers
+      ? ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9']
+      : ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M', 'N', 'O', 'P', 'Q', 'R', 'S', 'T', 'U', 'V', 'W', 'X', 'Y', 'Z'];
+    const distractors = shuffleArray(pool.filter((value) => value !== target)).slice(0, 3);
+    const labels = shuffleArray([target, ...distractors]);
+    const qId = `checkpoint_${moduleId}_${batchLabel}_${target}_${idx}`;
+    const qOptions = labels.map((label) => ({
+      _id: `${qId}_opt_${label}`,
+      label,
+    }));
+    const correctOption = qOptions.find((option) => option.label === target) ?? qOptions[0];
+    return {
+      _id: qId,
+      prompt: 'Identify the Braille pattern',
+      questionType: isNumbers ? 'number' : 'letter',
+      braillePattern: [item.braillePattern],
+      options: qOptions,
+      marks: 1,
+      explanation: item.explanation,
+      targetCharacter: target,
+      correctOptionId: correctOption._id,
+    };
+  });
+
+  return {
+    id: `checkpoint_${moduleId}_${batchLabel}`,
+    title: isNumbers ? `Quick Check: Numbers ${batchLabel}` : `Quick Check: Letters ${batchLabel}`,
+    batchLabel,
+    questions,
+  };
+}
+
 const FALLBACK_DISTRACTORS = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'];
 
 function shuffleArray<T>(items: T[]): T[] {

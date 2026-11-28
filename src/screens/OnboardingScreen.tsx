@@ -254,7 +254,7 @@ function OptionButton({
       <Text style={[styles.optionText, selected && styles.optionTextSelected]}>
         {label}
       </Text>
-      {selected && <Text style={styles.check}>✓</Text>}
+      {selected && <Text style={styles.check}></Text>}
     </Pressable>
   );
 }

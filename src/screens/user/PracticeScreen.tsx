@@ -386,7 +386,7 @@ export function PracticeScreen({
     if (activeTestError || !activeTest || !activeTest.questions) {
       return (
         <View style={styles.stateCard}>
-          <Text style={styles.stateIcon}>⚠️</Text>
+          <Text style={styles.stateIcon}></Text>
           <Text style={styles.stateTitle}>Could Not Start Quiz</Text>
           <Text style={styles.stateDesc}>{activeTestError || 'Test unavailable'}</Text>
           <Pressable
@@ -426,7 +426,7 @@ export function PracticeScreen({
               );
             }}
           >
-            <Text style={styles.backButtonText}>✕ Exit</Text>
+            <Text style={styles.backButtonText}> Exit</Text>
           </Pressable>
 
           <View style={styles.progressCounterWrap}>
@@ -482,7 +482,7 @@ export function PracticeScreen({
                 disabled={isListeningAnswer || submitting}
               >
                 <Text style={styles.quizVoiceLangPillText}>
-                  🗣️ {voiceLanguage}
+                   {voiceLanguage}
                 </Text>
               </Pressable>
 
@@ -502,7 +502,7 @@ export function PracticeScreen({
                 disabled={submitting}
               >
                 <Text style={styles.voiceAnswerBtnIcon}>
-                  {isListeningAnswer ? '🔴' : '🎙️'}
+                  {isListeningAnswer ? '' : ''}
                 </Text>
                 <Text style={styles.voiceAnswerBtnText}>
                   {isListeningAnswer
@@ -546,7 +546,7 @@ export function PracticeScreen({
               ]}
             >
               <Text style={styles.voiceFeedbackIcon}>
-                {voiceAnswerSuccess ? '✓' : '⚠️'}
+                {voiceAnswerSuccess ? '' : ''}
               </Text>
               <Text style={styles.voiceFeedbackText}>
                 {voiceAnswerFeedback}
@@ -656,7 +656,7 @@ export function PracticeScreen({
               {submitting ? (
                 <ActivityIndicator color="#FFFFFF" size="small" />
               ) : (
-                <Text style={styles.submitQuizBtnText}>Submit Quiz ✓</Text>
+                <Text style={styles.submitQuizBtnText}>Submit Quiz </Text>
               )}
             </Pressable>
           )}
@@ -676,7 +676,7 @@ export function PracticeScreen({
       <View style={styles.screenWrapper}>
         <View style={styles.resultHeroCard}>
           <Text style={styles.resultHeroEmoji}>
-            {result.percentage >= 80 ? '🎉' : isPassed ? '🌟' : '💪'}
+            {result.percentage >= 80 ? '' : isPassed ? '' : ''}
           </Text>
           <Text style={styles.resultHeroTitle}>
             {result.percentage >= 80
@@ -704,7 +704,7 @@ export function PracticeScreen({
             }
           >
             <Text style={styles.hearResultsVoiceBtnText}>
-              🔊 Hear Spoken Results & Feedback
+               Hear Spoken Results & Feedback
             </Text>
           </Pressable>
 
@@ -734,7 +734,7 @@ export function PracticeScreen({
         {/* Detailed Question Review */}
         <SectionTitle title="Official Question Review" />
         <Text style={styles.reviewInstructionText}>
-          Review your answers against the verified curriculum. Tap 🔊 to hear each explanation.
+          Review your answers against the verified curriculum. Tap  to hear each explanation.
         </Text>
 
         <View style={styles.reviewList}>
@@ -764,7 +764,7 @@ export function PracticeScreen({
                           : styles.statusIncorrectText,
                       ]}
                     >
-                      {item.isCorrect ? '✓ Correct' : '✗ Incorrect'}
+                      {item.isCorrect ? ' Correct' : ' Incorrect'}
                     </Text>
                   </View>
 
@@ -773,7 +773,7 @@ export function PracticeScreen({
                       style={styles.reviewSpeakBtn}
                       onPress={() => handleSpeakReviewItem(item, idx)}
                     >
-                      <Text style={styles.reviewSpeakBtnText}>🔊 Speak</Text>
+                      <Text style={styles.reviewSpeakBtnText}> Speak</Text>
                     </Pressable>
                     <Text style={styles.reviewMarksText}>
                       {item.marksAwarded} / {q?.marks ?? 1} pt
@@ -823,7 +823,7 @@ export function PracticeScreen({
 
                 {item.explanation ? (
                   <View style={styles.explanationBox}>
-                    <Text style={styles.explanationLabel}>💡 Explanation:</Text>
+                    <Text style={styles.explanationLabel}> Explanation:</Text>
                     <Text style={styles.explanationText}>{item.explanation}</Text>
                   </View>
                 ) : null}
@@ -853,7 +853,7 @@ export function PracticeScreen({
               fetchHistory();
             }}
           >
-            <Text style={styles.actionBtnSecondaryText}>View All Attempts 📜</Text>
+            <Text style={styles.actionBtnSecondaryText}>View All Attempts </Text>
           </Pressable>
         </View>
       </View>
@@ -875,7 +875,7 @@ export function PracticeScreen({
           </Pressable>
           <Text style={styles.pageTitleSmall}>My Attempt History</Text>
           <Pressable style={styles.refreshIconBtn} onPress={fetchHistory}>
-            <Text style={styles.refreshIconText}>🔄</Text>
+            <Text style={styles.refreshIconText}></Text>
           </Pressable>
         </View>
 
@@ -886,7 +886,7 @@ export function PracticeScreen({
           </View>
         ) : historyError ? (
           <View style={styles.stateCard}>
-            <Text style={styles.stateIcon}>⚠️</Text>
+            <Text style={styles.stateIcon}></Text>
             <Text style={styles.stateTitle}>Could Not Load History</Text>
             <Text style={styles.stateDesc}>{historyError}</Text>
             <Pressable style={styles.actionBtnPrimary} onPress={fetchHistory}>
@@ -895,7 +895,7 @@ export function PracticeScreen({
           </View>
         ) : attempts.length === 0 ? (
           <View style={styles.stateCard}>
-            <Text style={styles.stateIcon}>📜</Text>
+            <Text style={styles.stateIcon}></Text>
             <Text style={styles.stateTitle}>No Attempts Yet</Text>
             <Text style={styles.stateSubtitle}>
               You have not submitted any tests yet. Take a quiz from the test list
@@ -980,12 +980,8 @@ export function PracticeScreen({
   // ==========================================
   return (
     <View style={styles.screenWrapper}>
-      <Text style={styles.pageEyebrow}>PLAY • LEARN • TEST</Text>
-      <Text style={styles.pageTitle}>Practice & Quizzes 🎯</Text>
-      <Text style={styles.pageDescription}>
-        Take interactive quizzes to test your Braille touch memory and get graded
-        results from your teacher.
-      </Text>
+      <Text style={styles.pageTitle}>Practice & Quizzes </Text>
+    
 
       {/* Mode Switcher */}
       <View style={styles.modeTabsRow}>
@@ -1000,20 +996,20 @@ export function PracticeScreen({
             fetchHistory();
           }}
         >
-          <Text style={styles.inactiveTabText}>📜 My Attempt History</Text>
+          <Text style={styles.inactiveTabText}> My Attempt History</Text>
         </Pressable>
       </View>
 
       {/* Personalized Practice Quizzes Section */}
       <View style={styles.personalizedSection}>
         <View style={styles.sectionHeaderRow}>
-          <Text style={styles.sectionHeading}>Personalized Practice 🎯</Text>
+          <Text style={styles.sectionHeading}>Personalized Practice </Text>
           <Pressable
             style={styles.refreshIconBtn}
             onPress={fetchPersonalizedStatus}
             accessibilityLabel="Refresh personalized practice status"
           >
-            <Text style={styles.refreshIconText}>🔄</Text>
+            <Text style={styles.refreshIconText}></Text>
           </Pressable>
         </View>
         <Text style={styles.sectionSubtitle}>
@@ -1030,7 +1026,7 @@ export function PracticeScreen({
             {/* Alphabet Practice Card */}
             <View style={styles.personalizedCard}>
               <View style={styles.personalizedCardHeader}>
-                <Text style={styles.personalizedCardEmoji}>🔤</Text>
+                <Text style={styles.personalizedCardEmoji}></Text>
                 <View style={styles.personalizedCardTitleWrap}>
                   <Text style={styles.personalizedCardTitle}>Alphabet Practice</Text>
                   <Text style={styles.personalizedCardDesc}>
@@ -1052,8 +1048,8 @@ export function PracticeScreen({
                 >
                   <Text style={styles.eligibilityPillText}>
                     {personalizedStatus?.lettersEligible
-                      ? `✓ ${personalizedStatus.completedAlphabets.length} Letters Learned`
-                      : `🔒 ${personalizedStatus?.completedAlphabets.length || 0} / 2 Learned`}
+                      ? ` ${personalizedStatus.completedAlphabets.length} Letters Learned`
+                      : ` ${personalizedStatus?.completedAlphabets.length || 0} / 2 Learned`}
                   </Text>
                 </View>
               </View>
@@ -1096,7 +1092,7 @@ export function PracticeScreen({
             {/* Number Practice Card */}
             <View style={styles.personalizedCard}>
               <View style={styles.personalizedCardHeader}>
-                <Text style={styles.personalizedCardEmoji}>🔢</Text>
+                <Text style={styles.personalizedCardEmoji}></Text>
                 <View style={styles.personalizedCardTitleWrap}>
                   <Text style={styles.personalizedCardTitle}>Number Practice</Text>
                   <Text style={styles.personalizedCardDesc}>
@@ -1118,8 +1114,8 @@ export function PracticeScreen({
                 >
                   <Text style={styles.eligibilityPillText}>
                     {personalizedStatus?.numbersEligible
-                      ? `✓ ${personalizedStatus.completedNumbers.length} Numbers Learned`
-                      : `🔒 ${personalizedStatus?.completedNumbers.length || 0} / 2 Learned`}
+                      ? ` ${personalizedStatus.completedNumbers.length} Numbers Learned`
+                      : ` ${personalizedStatus?.completedNumbers.length || 0} / 2 Learned`}
                   </Text>
                 </View>
               </View>
@@ -1162,7 +1158,7 @@ export function PracticeScreen({
             {/* Combined Practice Card */}
             <View style={styles.personalizedCard}>
               <View style={styles.personalizedCardHeader}>
-                <Text style={styles.personalizedCardEmoji}>🔠</Text>
+                <Text style={styles.personalizedCardEmoji}></Text>
                 <View style={styles.personalizedCardTitleWrap}>
                   <Text style={styles.personalizedCardTitle}>Combined Practice</Text>
                   <Text style={styles.personalizedCardDesc}>
@@ -1184,8 +1180,8 @@ export function PracticeScreen({
                 >
                   <Text style={styles.eligibilityPillText}>
                     {personalizedStatus?.combinedEligible
-                      ? `✓ ${(personalizedStatus.completedAlphabets.length || 0) + (personalizedStatus.completedNumbers.length || 0)} Characters Ready`
-                      : `🔒 Locked`}
+                      ? ` ${(personalizedStatus.completedAlphabets.length || 0) + (personalizedStatus.completedNumbers.length || 0)} Characters Ready`
+                      : ` Locked`}
                   </Text>
                 </View>
               </View>
@@ -1221,7 +1217,7 @@ export function PracticeScreen({
 
       {/* Curriculum Quizzes Section */}
       <View style={styles.curriculumSectionHeader}>
-        <Text style={styles.sectionHeading}>Curriculum Quizzes from Teacher 📋</Text>
+        <Text style={styles.sectionHeading}>Curriculum Quizzes from Teacher </Text>
         <Text style={styles.sectionSubtitle}>
           Official published quizzes prepared by your administrators and teachers.
         </Text>
@@ -1235,23 +1231,23 @@ export function PracticeScreen({
         </View>
       ) : testsError ? (
         <View style={styles.stateCard}>
-          <Text style={styles.stateIcon}>⚠️</Text>
+          <Text style={styles.stateIcon}></Text>
           <Text style={styles.stateTitle}>Unable to Load Tests</Text>
           <Text style={styles.stateDesc}>{testsError}</Text>
           <Pressable style={styles.actionBtnPrimary} onPress={fetchTests}>
-            <Text style={styles.actionBtnText}>🔄 Retry</Text>
+            <Text style={styles.actionBtnText}> Retry</Text>
           </Pressable>
         </View>
       ) : tests.length === 0 ? (
         <View style={styles.stateCard}>
-          <Text style={styles.stateIcon}>📚</Text>
+          <Text style={styles.stateIcon}></Text>
           <Text style={styles.stateTitle}>No Tests Published Yet</Text>
           <Text style={styles.stateSubtitle}>
             There are no published tests right now. Check back soon after your
             teacher or administrator publishes a new test!
           </Text>
           <Pressable style={styles.actionBtnPrimary} onPress={fetchTests}>
-            <Text style={styles.actionBtnText}>🔄 Refresh Tests</Text>
+            <Text style={styles.actionBtnText}> Refresh Tests</Text>
           </Pressable>
         </View>
       ) : (
@@ -1273,7 +1269,7 @@ export function PracticeScreen({
                     ) : null}
                   </View>
                   <View style={styles.testCardIconWrap}>
-                    <Text style={styles.testCardIcon}>🎯</Text>
+                    <Text style={styles.testCardIcon}></Text>
                   </View>
                 </View>
 
@@ -1312,7 +1308,7 @@ export function PracticeScreen({
 
       {/* Helpful Braille touch tip */}
       <View style={styles.practiceTip}>
-        <Text style={styles.practiceTipEmoji}>💡</Text>
+        <Text style={styles.practiceTipEmoji}></Text>
         <View style={styles.encouragementCopy}>
           <Text style={styles.encouragementTitle}>Touch tip</Text>
           <Text style={styles.encouragementText}>

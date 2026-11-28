@@ -28,17 +28,25 @@ function SingleBrailleCell({
 
   return (
     <View style={styles.brailleCell}>
-      {[1, 4, 2, 5, 3, 6].map((dot) => (
-        <View
-          key={dot}
-          style={[
-            styles.brailleDotBase,
-            dotStyle,
-            {
-              backgroundColor: dots.includes(dot) ? activeColor : inactiveColor,
-            },
-          ]}
-        />
+      {[
+        [1, 4],
+        [2, 5],
+        [3, 6],
+      ].map(([left, right], rowIndex) => (
+        <View key={rowIndex} style={styles.brailleRow}>
+          {[left, right].map((dot) => (
+            <View
+              key={dot}
+              style={[
+                styles.brailleDotBase,
+                dotStyle,
+                {
+                  backgroundColor: dots.includes(dot) ? activeColor : inactiveColor,
+                },
+              ]}
+            />
+          ))}
+        </View>
       ))}
     </View>
   );
@@ -127,17 +135,25 @@ export function BrailleMiniCell({
 
   return (
     <View style={styles.brailleGrid}>
-      {[1, 4, 2, 5, 3, 6].map((dot) => (
-        <View
-          key={dot}
-          style={[
-            styles.brailleMiniDot,
-            dotStyle,
-            {
-              backgroundColor: dots.includes(dot) ? activeColor : inactiveColor,
-            },
-          ]}
-        />
+      {[
+        [1, 4],
+        [2, 5],
+        [3, 6],
+      ].map(([left, right], rowIndex) => (
+        <View key={rowIndex} style={styles.brailleRow}>
+          {[left, right].map((dot) => (
+            <View
+              key={dot}
+              style={[
+                styles.brailleMiniDot,
+                dotStyle,
+                {
+                  backgroundColor: dots.includes(dot) ? activeColor : inactiveColor,
+                },
+              ]}
+            />
+          ))}
+        </View>
       ))}
     </View>
   );
@@ -145,10 +161,13 @@ export function BrailleMiniCell({
 
 const styles = StyleSheet.create({
   brailleCell: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    width: 60,
+    width: 62,
+    flexDirection: 'column',
     justifyContent: 'center',
+  },
+  brailleRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
   },
   multiCellRow: {
     flexDirection: 'row',
@@ -163,10 +182,8 @@ const styles = StyleSheet.create({
     margin: 3,
   },
   brailleGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    width: 28,
-    gap: 2,
+    flexDirection: 'column',
+    width: 30,
     justifyContent: 'center',
     alignItems: 'center',
   },

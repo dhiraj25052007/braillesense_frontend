@@ -41,7 +41,7 @@ export function AdminDashboardScreen({
         <View style={styles.bannerBadge}>
           <Text style={styles.bannerBadgeText}>ADMINISTRATOR PORTAL</Text>
         </View>
-        <Text style={styles.bannerTitle}>Welcome, {user.name} 🛡️</Text>
+        <Text style={styles.bannerTitle}>Welcome, {user.name} </Text>
         <Text style={styles.bannerSubtitle}>
           Manage BrailleSense lessons, monitor system connectivity, and oversee
           platform operations.
@@ -52,25 +52,25 @@ export function AdminDashboardScreen({
 
       <View style={styles.statsGrid}>
         <View style={[styles.statBox, { backgroundColor: Colors.purpleLight }]}>
-          <Text style={styles.statIcon}>📚</Text>
+          <Text style={styles.statIcon}></Text>
           <Text style={styles.statValue}>{lessons.length}</Text>
           <Text style={styles.statLabel}>Total Lessons</Text>
         </View>
 
         <View style={[styles.statBox, { backgroundColor: Colors.mint }]}>
-          <Text style={styles.statIcon}>✅</Text>
+          <Text style={styles.statIcon}></Text>
           <Text style={styles.statValue}>{publishedCount}</Text>
           <Text style={styles.statLabel}>Published</Text>
         </View>
 
         <View style={[styles.statBox, { backgroundColor: Colors.yellowLight }]}>
-          <Text style={styles.statIcon}>📝</Text>
+          <Text style={styles.statIcon}></Text>
           <Text style={styles.statValue}>{draftCount}</Text>
           <Text style={styles.statLabel}>Drafts</Text>
         </View>
 
         <View style={[styles.statBox, { backgroundColor: Colors.blueLight }]}>
-          <Text style={styles.statIcon}>🔒</Text>
+          <Text style={styles.statIcon}></Text>
           <Text style={styles.statValue}>Active</Text>
           <Text style={styles.statLabel}>Admin Role</Text>
         </View>
@@ -84,7 +84,7 @@ export function AdminDashboardScreen({
           onPress={onOpenCreateLesson}
         >
           <View style={[styles.actionIconWrap, { backgroundColor: Colors.coralLight }]}>
-            <Text style={styles.actionIcon}>➕</Text>
+            <Text style={styles.actionIcon}></Text>
           </View>
           <Text style={styles.actionTitle}>Create Lesson</Text>
           <Text style={styles.actionDesc}>Add letters, words or numbers</Text>
@@ -95,7 +95,7 @@ export function AdminDashboardScreen({
           onPress={onNavigateToLessons}
         >
           <View style={[styles.actionIconWrap, { backgroundColor: Colors.purpleLight }]}>
-            <Text style={styles.actionIcon}>📋</Text>
+            <Text style={styles.actionIcon}></Text>
           </View>
           <Text style={styles.actionTitle}>Manage Lessons</Text>
           <Text style={styles.actionDesc}>Publish, edit, or delete</Text>
@@ -107,7 +107,7 @@ export function AdminDashboardScreen({
           disabled={loading}
         >
           <View style={[styles.actionIconWrap, { backgroundColor: Colors.mint }]}>
-            <Text style={styles.actionIcon}>🔄</Text>
+            <Text style={styles.actionIcon}></Text>
           </View>
           <Text style={styles.actionTitle}>Refresh Data</Text>
           <Text style={styles.actionDesc}>Sync with MongoDB Atlas</Text>
@@ -119,7 +119,7 @@ export function AdminDashboardScreen({
           disabled={verifying}
         >
           <View style={[styles.actionIconWrap, { backgroundColor: Colors.blueLight }]}>
-            <Text style={styles.actionIcon}>🛡️</Text>
+            <Text style={styles.actionIcon}></Text>
           </View>
           <Text style={styles.actionTitle}>Verify Privileges</Text>
           <Text style={styles.actionDesc}>Backend token test</Text>
