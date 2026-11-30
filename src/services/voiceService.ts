@@ -8,9 +8,14 @@
  */
 
 import { NativeModules, PermissionsAndroid, Platform } from 'react-native';
+import { learnMessage } from '../constants/learnLocales';
 
 export type VoiceLanguage = 'English' | 'Hindi' | 'Marathi';
 export type VoiceLangTag = 'en-US' | 'hi-IN' | 'mr-IN';
+
+export function getVoiceLocale(lang: VoiceLanguage): VoiceLangTag {
+  return lang === 'Marathi' ? 'mr-IN' : lang === 'Hindi' ? 'hi-IN' : 'en-US';
+}
 
 const VOICE_LANG_STORAGE_KEY = 'braillesense_voice_lang';
 let memoryLang: VoiceLanguage = 'English';
@@ -143,20 +148,15 @@ const DIGIT_WORDS_MR: Record<string, string> = {
 };
 
 /**
- * Generate a child-friendly spoken explanation for a lesson item.
- * Uses the lesson language to decide the TTS language tag.
+ * Speak the same explanation shown to the learner; generated copy is only used
+ * when no lesson explanation is available.
  */
 export function buildLessonSpeech(
   character: string,
   explanation: string | undefined,
   lessonLanguage: VoiceLanguage = 'English',
 ): { text: string; langTag: VoiceLangTag } {
-  const langTag: VoiceLangTag =
-    lessonLanguage === 'Marathi'
-      ? 'mr-IN'
-      : lessonLanguage === 'Hindi'
-      ? 'hi-IN'
-      : 'en-US';
+  const langTag = getVoiceLocale(lessonLanguage);
   const char = character?.trim() ?? '';
 
   // Determine whether the character is a digit
@@ -169,45 +169,33 @@ export function buildLessonSpeech(
         : (DIGIT_WORDS_EN[char] ?? char))
     : char;
 
-  let text: string;
-
   if (explanation?.trim()) {
-    // Use the existing explanation if present
-    if (isNumber) {
-      if (lessonLanguage === 'Marathi') {
-        text = `ही संख्या ${spokenNum} आहे. ${explanation.trim()}`;
-      } else if (lessonLanguage === 'Hindi') {
-        text = `यह संख्या ${spokenNum} है। ${explanation.trim()}`;
-      } else {
-        text = `This is number ${spokenNum}. ${explanation.trim()}`;
-      }
+    return { text: explanation.trim(), langTag };
+  }
+
+  let text: string;
+  if (isNumber) {
+    if (lessonLanguage === 'Marathi') {
+      text = `ही संख्या ${spokenNum} आहे.`;
+    } else if (lessonLanguage === 'Hindi') {
+      text = `यह संख्या ${spokenNum} है।`;
     } else {
-      if (lessonLanguage === 'Marathi') {
-        text = `हे अक्षर ${char} आहे. ${explanation.trim()}`;
-      } else if (lessonLanguage === 'Hindi') {
-        text = `यह अक्षर ${char} है। ${explanation.trim()}`;
-      } else {
-        text = `This is letter ${char}. ${explanation.trim()}`;
-      }
+      text = `This is number ${spokenNum}.`;
     }
+  } else if (/^[A-Z]$/i.test(char)) {
+    if (lessonLanguage === 'Marathi') {
+      text = `हे इंग्रजी अक्षर ${char} आहे.`;
+    } else if (lessonLanguage === 'Hindi') {
+      text = `यह अंग्रेज़ी अक्षर ${char} है।`;
+    } else {
+      text = `This is English letter ${char}.`;
+    }
+  } else if (lessonLanguage === 'Marathi') {
+    text = 'या ब्रेल रचनेचा स्पर्श करून सराव करा.';
+  } else if (lessonLanguage === 'Hindi') {
+    text = 'इस ब्रेल पैटर्न को छूकर अभ्यास करें।';
   } else {
-    if (isNumber) {
-      if (lessonLanguage === 'Marathi') {
-        text = `ही संख्या ${spokenNum} आहे.`;
-      } else if (lessonLanguage === 'Hindi') {
-        text = `यह संख्या ${spokenNum} है।`;
-      } else {
-        text = `This is number ${spokenNum}.`;
-      }
-    } else {
-      if (lessonLanguage === 'Marathi') {
-        text = `हे अक्षर ${char} आहे.`;
-      } else if (lessonLanguage === 'Hindi') {
-        text = `यह अक्षर ${char} है।`;
-      } else {
-        text = `This is letter ${char}.`;
-      }
-    }
+    text = 'Explore this Braille pattern by touch.';
   }
 
   return { text, langTag };
@@ -228,9 +216,7 @@ export async function speakTestFeedback(
   message: string,
   lang: VoiceLanguage = 'English',
 ): Promise<void> {
-  const langTag: VoiceLangTag =
-    lang === 'Marathi' ? 'mr-IN' : lang === 'Hindi' ? 'hi-IN' : 'en-US';
-  await speak(message, langTag);
+  await speak(message, getVoiceLocale(lang));
 }
 
 export async function speakTestResult(
@@ -242,34 +228,21 @@ export async function speakTestResult(
   lang: VoiceLanguage = 'English',
 ): Promise<void> {
   const passed = percentage >= 60;
-  let message: string;
-
-  if (lang === 'Marathi') {
-    const encouragement = percentage >= 80
-      ? 'उत्कृष्ट कामगिरी!'
-      : passed
-      ? 'खूप छान!'
-      : 'आणखी सराव करा, तुम्हाला नक्की जमेल!';
-    message = `${encouragement} तुम्ही ${totalQuestions} पैकी ${correctAnswers} प्रश्नांची अचूक उत्तरे दिली. तुमचे गुण आहेत ${score}/${totalMarks}. टक्केवारी: ${percentage}%.`;
-  } else if (lang === 'Hindi') {
-    const encouragement = percentage >= 80
-      ? 'शानदार काम किया!'
-      : passed
-      ? 'बहुत अच्छे!'
-      : 'और अभ्यास करो, तुम कर सकते हो!';
-    message = `${encouragement} तुमने ${totalQuestions} में से ${correctAnswers} सवालों के सही जवाब दिए। तुम्हारा स्कोर है ${score} में से ${totalMarks}। प्रतिशत: ${percentage}%.`;
-  } else {
-    const encouragement = percentage >= 80
-      ? 'Outstanding work!'
-      : passed
-      ? 'Great effort!'
-      : 'Keep practicing, you can do it!';
-    message = `${encouragement} You got ${correctAnswers} out of ${totalQuestions} questions correct. Your score is ${score} out of ${totalMarks}. That is ${percentage} percent.`;
-  }
-
-  const langTag: VoiceLangTag =
-    lang === 'Marathi' ? 'mr-IN' : lang === 'Hindi' ? 'hi-IN' : 'en-US';
-  await speak(message, langTag);
+  const messageKey = percentage >= 80
+    ? 'scoreExcellent'
+    : passed
+      ? 'scoreGood'
+      : 'scorePractice';
+  await speak(
+    learnMessage(lang, messageKey, {
+      score,
+      totalMarks,
+      correct: correctAnswers,
+      totalQuestions,
+      percentage,
+    }),
+    getVoiceLocale(lang),
+  );
 }
 
 // ─── STT ────────────────────────────────────────────────────────────────────
@@ -343,7 +316,9 @@ export async function destroySttListeners(): Promise<void> {
   }
 }
 
-export async function requestMicrophonePermission(): Promise<boolean> {
+export async function requestMicrophonePermission(
+  lang: VoiceLanguage = 'English',
+): Promise<boolean> {
   if (Platform.OS !== 'android') return true;
   try {
     const hasPermission = await PermissionsAndroid.check(
@@ -354,11 +329,10 @@ export async function requestMicrophonePermission(): Promise<boolean> {
     const status = await PermissionsAndroid.request(
       PermissionsAndroid.PERMISSIONS.RECORD_AUDIO,
       {
-        title: 'Microphone Permission',
-        message:
-          'BrailleSense needs access to your microphone so you can answer questions by speaking.',
-        buttonPositive: 'Allow',
-        buttonNegative: 'Deny',
+        title: learnMessage(lang, 'microphonePermissionTitle'),
+        message: learnMessage(lang, 'microphonePermissionMessage'),
+        buttonPositive: learnMessage(lang, 'allow'),
+        buttonNegative: learnMessage(lang, 'deny'),
       },
     );
     return status === PermissionsAndroid.RESULTS.GRANTED;
@@ -389,7 +363,7 @@ export async function startListening(
   }
 
   // 1. Check and request Android runtime microphone permission
-  const hasPermission = await requestMicrophonePermission();
+  const hasPermission = await requestMicrophonePermission(lang);
   if (!hasPermission) {
     return {
       success: false,
@@ -398,8 +372,7 @@ export async function startListening(
   }
 
   try {
-    const locale =
-      lang === 'Marathi' ? 'mr-IN' : lang === 'Hindi' ? 'hi-IN' : 'en-US';
+    const locale = getVoiceLocale(lang);
     try {
       await Voice.stop();
     } catch {

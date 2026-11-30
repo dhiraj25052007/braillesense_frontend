@@ -3,18 +3,30 @@ import {
   matchSpokenAnswerToOption,
   normaliseSpokenAnswer,
 } from '../src/services/voiceService';
+import { getVoiceMatchFeedback } from '../src/services/quizSession';
 
 describe('VoiceService Tests', () => {
+  it('localizes spoken-answer feedback for Hindi and Marathi', () => {
+    expect(getVoiceMatchFeedback(true, 'ए', 'A', 'Hindi')).toEqual({
+      uiText: 'सुना गया: "ए"। चुना गया विकल्प: "A"।',
+      spokenText: 'मैंने A सुना। आपका उत्तर चुन लिया गया है।',
+    });
+    expect(getVoiceMatchFeedback(false, 'झेड', null, 'Marathi')).toEqual({
+      uiText: 'ऐकले: "झेड", पण पर्याय जुळला नाही. कृपया पुन्हा बोला.',
+      spokenText: 'कृपया तुमचे उत्तर पुन्हा सांगा.',
+    });
+  });
+
   describe('buildLessonSpeech', () => {
     it('creates correct English letter speech', () => {
       const speech = buildLessonSpeech('A', '', 'English');
-      expect(speech.text).toBe('This is letter A.');
+      expect(speech.text).toBe('This is English letter A.');
       expect(speech.langTag).toBe('en-US');
     });
 
     it('creates correct English letter speech with explanation', () => {
       const speech = buildLessonSpeech('B', 'Dot 1 and 2 raised', 'English');
-      expect(speech.text).toBe('This is letter B. Dot 1 and 2 raised');
+      expect(speech.text).toBe('Dot 1 and 2 raised');
       expect(speech.langTag).toBe('en-US');
     });
 
@@ -26,7 +38,7 @@ describe('VoiceService Tests', () => {
 
     it('creates correct Hindi letter speech', () => {
       const speech = buildLessonSpeech('A', '', 'Hindi');
-      expect(speech.text).toBe('यह अक्षर A है।');
+      expect(speech.text).toBe('यह अंग्रेज़ी अक्षर A है।');
       expect(speech.langTag).toBe('hi-IN');
     });
 
@@ -38,13 +50,13 @@ describe('VoiceService Tests', () => {
 
     it('creates correct Marathi letter speech', () => {
       const speech = buildLessonSpeech('A', '', 'Marathi');
-      expect(speech.text).toBe('हे अक्षर A आहे.');
+      expect(speech.text).toBe('हे इंग्रजी अक्षर A आहे.');
       expect(speech.langTag).toBe('mr-IN');
     });
 
     it('creates correct Marathi letter speech with explanation', () => {
       const speech = buildLessonSpeech('B', 'Dot 1 and 2 raised', 'Marathi');
-      expect(speech.text).toBe('हे अक्षर B आहे. Dot 1 and 2 raised');
+      expect(speech.text).toBe('Dot 1 and 2 raised');
       expect(speech.langTag).toBe('mr-IN');
     });
 

@@ -59,11 +59,10 @@ const mockStartListening = jest.fn().mockResolvedValue({ success: true });
 const mockStopListening = jest.fn().mockResolvedValue(undefined);
 const mockDestroySttListeners = jest.fn().mockResolvedValue(undefined);
 let mockSttCallbacks: {
-  onResult: (t: string) => void;
-  onError: (e: string) => void;
+  onResult: (text: string) => void;
+  onError: (error: string) => void;
   onEnd?: () => void;
 } | null = null;
-
 jest.mock('../src/services/voiceService', () => {
   const actual = jest.requireActual('../src/services/voiceService');
   return {
@@ -75,8 +74,8 @@ jest.mock('../src/services/voiceService', () => {
     speakTestFeedback: (...args: any[]) => mockSpeakTestFeedback(...args),
     speakTestResult: (...args: any[]) => mockSpeakTestResult(...args),
     isSttAvailable: jest.fn().mockReturnValue(true),
-    initialiseSttListeners: jest.fn((cbs: any) => {
-      mockSttCallbacks = cbs;
+    initialiseSttListeners: jest.fn((callbacks: typeof mockSttCallbacks) => {
+      mockSttCallbacks = callbacks;
     }),
     destroySttListeners: (...args: any[]) => {
       mockSttCallbacks = null;
@@ -90,8 +89,11 @@ jest.mock('../src/services/voiceService', () => {
 import { BleProvider } from '../src/context/BleContext';
 import { bleService } from '../src/services/bleService';
 import { LearnScreen } from '../src/screens/user/LearnScreen';
+import { IntegratedTestScreen } from '../src/components/learn/IntegratedTestScreen';
 import { buildLearnModules } from '../src/constants/learnModules';
 import { encodeAlphabetToByte } from '../src/services/brailleEncoder';
+import { buildCheckpointQuiz } from '../src/services/quizSession';
+import { getVoiceLocale } from '../src/services/voiceService';
 
 jest.setTimeout(20000);
 
@@ -203,6 +205,297 @@ describe('Learn Module Redesign', () => {
         (dot) => Math.floor(byte / 2 ** (dot - 1)) % 2 === 1,
       );
       expect(item.braillePattern).toEqual(expectedDots);
+    }
+  });
+
+  test('localizes lessons and Prologue without changing Grade 1 item identity or patterns', () => {
+    const translatedLesson: Lesson = {
+      _id: 'localized-alphabets',
+      title: 'Grade 1 Alphabets',
+      description: 'English Grade 1 letters',
+      language: 'English',
+      translations: {
+        hi: {
+          title: 'अंग्रेज़ी वर्णमाला',
+          description: 'अंग्रेज़ी ग्रेड 1 के अक्षर',
+        },
+        mr: {
+          title: 'इंग्रजी वर्णमाला',
+          description: 'इंग्रजी ग्रेड १ मधील अक्षरे',
+        },
+      },
+      category: 'Letters',
+      difficulty: 'Beginner',
+      isPublished: true,
+      content: [
+        {
+          character: 'A',
+          braillePattern: [6],
+          explanation: 'English A explanation',
+          translations: {
+            hi: { explanation: 'हिंदी में अक्षर A' },
+            mr: { explanation: 'मराठीत अक्षर A' },
+          },
+        },
+        {
+          character: 'B',
+          braillePattern: [6],
+          explanation: 'English B explanation',
+          translations: { hi: { explanation: '  ' } },
+        },
+        { character: 'C', braillePattern: [6], explanation: '' },
+      ],
+    };
+    const english = buildLearnModules([translatedLesson], 'English');
+    const hindi = buildLearnModules([translatedLesson], 'Hindi');
+    const marathi = buildLearnModules([translatedLesson], 'Marathi');
+    const getModule = (modules: ReturnType<typeof buildLearnModules>, id: string) =>
+      modules.find((module) => module.id === id)!;
+    const letters = [english, hindi, marathi].map((modules) =>
+      getModule(modules, 'alphabets').items,
+    );
+
+    expect(letters[0][0].explanation).toBe('English A explanation');
+    expect(letters[1][0].explanation).toBe('हिंदी में अक्षर A');
+    expect(letters[2][0].explanation).toBe('मराठीत अक्षर A');
+    expect(letters[1][1].explanation).toBe('English B explanation');
+    expect(letters[2][1].explanation).toBe('English B explanation');
+    expect(letters[1][0].subtitle).toBe('अंग्रेज़ी वर्णमाला');
+    expect(letters[2][0].subtitle).toBe('इंग्रजी वर्णमाला');
+    expect(letters[1][2].explanation).toContain(
+      'अंग्रेज़ी ग्रेड 1 ब्रेल में अक्षर C के लिए बिंदु 1, 4',
+    );
+    expect(letters[2][2].explanation).toContain(
+      'इंग्रजी ग्रेड १ ब्रेलमध्ये C अक्षरासाठी बिंदू 1, 4',
+    );
+
+    const prologues = [english, hindi, marathi].map((modules) =>
+      getModule(modules, 'prologue').items,
+    );
+    expect(prologues[1][0].explanation).not.toBe(prologues[0][0].explanation);
+    expect(prologues[1][0].guidanceSteps?.[0]).not.toBe(
+      prologues[0][0].guidanceSteps?.[0],
+    );
+    expect(prologues[2][0].explanation).not.toBe(prologues[0][0].explanation);
+
+    const expectedBytes: Record<string, number> = {
+      A: 0x01, B: 0x03, C: 0x09, D: 0x19, E: 0x11, F: 0x0b, G: 0x1b,
+      H: 0x13, I: 0x0a, J: 0x1a, K: 0x05, L: 0x07, M: 0x0d, N: 0x1d,
+      O: 0x15, P: 0x0f, Q: 0x1f, R: 0x17, S: 0x0e, T: 0x1e, U: 0x25,
+      V: 0x27, W: 0x3a, X: 0x2d, Y: 0x3d, Z: 0x35,
+    };
+    const letterPatterns = (items: typeof letters[number]) =>
+      items.map((item) => [
+        item.character,
+        item.braillePattern.reduce((byte, dot) => byte + 2 ** (dot - 1), 0),
+      ]);
+    expect(letterPatterns(letters[0])).toEqual(
+      Object.entries(expectedBytes),
+    );
+    expect(letterPatterns(letters[1])).toEqual(letterPatterns(letters[0]));
+    expect(letterPatterns(letters[2])).toEqual(letterPatterns(letters[0]));
+
+    const expectedDigits = [
+      ['0', 0x1a], ['1', 0x01], ['2', 0x03], ['3', 0x09], ['4', 0x19],
+      ['5', 0x11], ['6', 0x0b], ['7', 0x1b], ['8', 0x13], ['9', 0x0a],
+    ];
+    const digitPatterns = (modules: ReturnType<typeof buildLearnModules>) =>
+      getModule(modules, 'numbers').items.map((item) => [
+        item.character,
+        item.braillePattern.reduce((byte, dot) => byte + 2 ** (dot - 1), 0),
+      ]);
+    expect(digitPatterns(english)).toEqual(expectedDigits);
+    expect(digitPatterns(hindi)).toEqual(expectedDigits);
+    expect(digitPatterns(marathi)).toEqual(expectedDigits);
+    expect(getModule(hindi, 'numbers').items[0].explanation).toContain('संख्या 0');
+    expect(getModule(marathi, 'numbers').items[0].explanation).toContain('0 संख्येसाठी');
+  });
+
+  test('maps TTS and STT language names to the existing speech locales', () => {
+    expect(getVoiceLocale('English')).toBe('en-US');
+    expect(getVoiceLocale('Hindi')).toBe('hi-IN');
+    expect(getVoiceLocale('Marathi')).toBe('mr-IN');
+  });
+
+  test('updates displayed and spoken Learn explanations when the profile language changes', async () => {
+    let renderer: ReactTestRenderer.ReactTestRenderer | undefined;
+    const makeTree = (preferredLanguage: 'Hindi' | 'Marathi') => (
+      <BleProvider>
+        <LearnScreen
+          lessons={[]}
+          loading={false}
+          errorMessage=""
+          onRetry={jest.fn()}
+          completedItems={[]}
+          onToggleComplete={jest.fn()}
+          preferredLanguage={preferredLanguage}
+          initialModuleId="alphabets"
+          moduleStatuses={[
+            { id: 'alphabets', completed: false, unlocked: true },
+          ]}
+        />
+      </BleProvider>
+    );
+
+    try {
+      await ReactTestRenderer.act(async () => {
+        renderer = ReactTestRenderer.create(makeTree('Hindi'));
+        await flushPromises();
+      });
+      await ReactTestRenderer.act(async () => {
+        await waitForAutoListen();
+      });
+      const hindiExplanation =
+        'अंग्रेज़ी ग्रेड 1 ब्रेल में अक्षर A के लिए बिंदु 1 उभरे होते हैं।';
+      expect(collectAllText(renderer!.root)).toContain(hindiExplanation);
+      expect(mockSpeakLessonItem).toHaveBeenLastCalledWith(
+        'A',
+        hindiExplanation,
+        'Hindi',
+      );
+
+      await ReactTestRenderer.act(async () => {
+        renderer!.update(makeTree('Marathi'));
+        await flushPromises();
+      });
+      await ReactTestRenderer.act(async () => {
+        await waitForAutoListen();
+      });
+      const marathiExplanation =
+        'इंग्रजी ग्रेड १ ब्रेलमध्ये A अक्षरासाठी बिंदू 1 उंच असतात.';
+      expect(collectAllText(renderer!.root)).toContain(marathiExplanation);
+      expect(mockSpeakLessonItem).toHaveBeenLastCalledWith(
+        'A',
+        marathiExplanation,
+        'Marathi',
+      );
+    } finally {
+      if (renderer) {
+        await ReactTestRenderer.act(async () => {
+          renderer?.unmount();
+          await flushPromises();
+        });
+      }
+    }
+  });
+
+  test('uses the profile language for checkpoint instructions and recognition', async () => {
+    const alphabetItems = buildLearnModules([], 'Hindi')
+      .find((module) => module.id === 'alphabets')!.items;
+    const quiz = buildCheckpointQuiz(alphabetItems.slice(0, 5), 'alphabets');
+    let renderer: ReactTestRenderer.ReactTestRenderer | undefined;
+    const makeTree = (
+      preferredLanguage: 'Hindi' | 'Marathi',
+      physicalCommand?: { command: 'REPEAT'; nonce: number },
+    ) => (
+      <BleProvider>
+        <IntegratedTestScreen
+          quiz={quiz}
+          preferredLanguage={preferredLanguage}
+          nextItemLabel="F"
+          onCompleteTest={jest.fn()}
+          onExitTest={jest.fn()}
+          physicalCommand={physicalCommand}
+        />
+      </BleProvider>
+    );
+
+    try {
+      await ReactTestRenderer.act(async () => {
+        renderer = ReactTestRenderer.create(makeTree('Hindi'));
+        await flushPromises();
+      });
+      await ReactTestRenderer.act(async () => {
+        await waitForAutoListen();
+      });
+      expect(mockSpeakTestFeedback).toHaveBeenCalledWith(
+        'सामने दिए गए अक्षर को पहचानें।',
+        'Hindi',
+      );
+      expect(mockStartListening).toHaveBeenCalledWith('Hindi');
+
+      await ReactTestRenderer.act(async () => {
+        renderer!.update(makeTree('Marathi', { command: 'REPEAT', nonce: 1 }));
+        await flushPromises();
+      });
+      await ReactTestRenderer.act(async () => {
+        await flushPromises();
+      });
+      expect(mockSpeakTestFeedback).toHaveBeenLastCalledWith(
+        'समोरचे अक्षर ओळखा.',
+        'Marathi',
+      );
+      expect(mockStartListening).toHaveBeenLastCalledWith('Marathi');
+    } finally {
+      if (renderer) {
+        await ReactTestRenderer.act(async () => {
+          renderer?.unmount();
+          await flushPromises();
+        });
+      }
+    }
+  });
+
+  test('ignores a recognition result from the previous checkpoint question', async () => {
+    const alphabetItems = buildLearnModules([], 'Hindi')
+      .find((module) => module.id === 'alphabets')!.items;
+    const quiz = buildCheckpointQuiz(alphabetItems.slice(0, 5), 'alphabets');
+    let renderer: ReactTestRenderer.ReactTestRenderer | undefined;
+    const makeTree = (physicalCommand?: {
+      command: 'NEXT';
+      nonce: number;
+    }) => (
+      <BleProvider>
+        <IntegratedTestScreen
+          quiz={quiz}
+          preferredLanguage="Hindi"
+          nextItemLabel="F"
+          onCompleteTest={jest.fn()}
+          onExitTest={jest.fn()}
+          physicalCommand={physicalCommand}
+        />
+      </BleProvider>
+    );
+
+    try {
+      await ReactTestRenderer.act(async () => {
+        renderer = ReactTestRenderer.create(makeTree());
+        await flushPromises();
+      });
+      await ReactTestRenderer.act(async () => {
+        await waitForAutoListen();
+      });
+      expect(mockSttCallbacks).not.toBeNull();
+
+      await ReactTestRenderer.act(async () => {
+        renderer!.update(makeTree({ command: 'NEXT', nonce: 1 }));
+        await flushPromises();
+      });
+      await ReactTestRenderer.act(async () => {
+        await flushPromises();
+      });
+      expect(collectAllText(renderer!.root)).toContain(
+        quiz.questions[1].targetCharacter,
+      );
+
+      expect(mockSpeakTestFeedback).toHaveBeenLastCalledWith(
+        'यह प्रश्न छोड़ दिया गया। आइए अगले प्रश्न पर चलें।',
+        'Hindi',
+      );
+      mockSpeakTestFeedback.mockClear();
+      await ReactTestRenderer.act(async () => {
+        mockSttCallbacks?.onResult(quiz.questions[0].targetCharacter);
+        await flushPromises();
+      });
+      expect(mockSpeakTestFeedback).not.toHaveBeenCalled();
+      expect(collectAllText(renderer!.root)).not.toContain('I heard');
+    } finally {
+      if (renderer) {
+        await ReactTestRenderer.act(async () => {
+          renderer?.unmount();
+          await flushPromises();
+        });
+      }
     }
   });
 

@@ -7,8 +7,10 @@ import {
   View,
 } from 'react-native';
 import { BLE_DEVICE_NAME } from '../constants/ble';
+import { learnMessage } from '../constants/learnLocales';
 import { Colors } from '../constants/theme';
 import type { BleConnectionStatus } from '../services/bleService';
+import type { PreferredLanguage } from '../types';
 
 export type BleConnectionCardProps = {
   status: BleConnectionStatus;
@@ -16,6 +18,7 @@ export type BleConnectionCardProps = {
   errorMessage: string;
   lastSentLetter: string | null;
   currentCharacter?: string;
+  preferredLanguage?: PreferredLanguage;
   isCurrentAlphabetSupported?: boolean;
   onConnect: () => void;
   onDisconnect: () => void;
@@ -28,6 +31,7 @@ export function BleConnectionCard({
   errorMessage,
   lastSentLetter,
   currentCharacter,
+  preferredLanguage = 'English',
   isCurrentAlphabetSupported = true,
   onConnect,
   onDisconnect,
@@ -39,14 +43,14 @@ export function BleConnectionCard({
   const isBusy = isScanning || isConnecting;
 
   const statusLabel = isConnected
-    ? 'Connected'
+    ? learnMessage(preferredLanguage, 'bleConnected')
     : isScanning
-    ? 'Scanning...'
+    ? learnMessage(preferredLanguage, 'bleScanning')
     : isConnecting
-    ? 'Connecting...'
+    ? learnMessage(preferredLanguage, 'bleConnecting')
     : status === 'error'
-    ? 'Not connected'
-    : 'Disconnected';
+    ? learnMessage(preferredLanguage, 'bleNotConnected')
+    : learnMessage(preferredLanguage, 'bleDisconnected');
 
   const handleActionPress = () => {
     if (isConnected || isScanning) {
@@ -59,12 +63,12 @@ export function BleConnectionCard({
   };
 
   const buttonLabel = isConnected
-    ? 'Disconnect'
+    ? learnMessage(preferredLanguage, 'bleDisconnect')
     : isScanning
-    ? 'Cancel'
+    ? learnMessage(preferredLanguage, 'bleCancel')
     : isConnecting
-    ? 'Connecting...'
-    : 'Connect';
+    ? learnMessage(preferredLanguage, 'bleConnecting')
+    : learnMessage(preferredLanguage, 'bleConnect');
 
   return (
     <View
@@ -86,21 +90,33 @@ export function BleConnectionCard({
               ]}
             />
             <Text style={styles.title}>
-              {isConnected ? deviceName || BLE_DEVICE_NAME : 'Braille Hardware'}
+              {isConnected
+                ? deviceName || BLE_DEVICE_NAME
+                : learnMessage(preferredLanguage, 'bleHardware')}
             </Text>
           </View>
           <Text style={styles.subtitle}>
             {isConnected
               ? currentCharacter && !isCurrentAlphabetSupported
-                ? `Connected • "${currentCharacter}" is not A–Z (hardware paused)`
+                ? learnMessage(preferredLanguage, 'bleUnsupportedCharacter', {
+                    character: currentCharacter,
+                  })
                 : lastSentLetter
-                ? `Connected • Displaying letter ${lastSentLetter}`
-                : 'Connected • Ready for Grade 1 A–Z letters'
+                ? learnMessage(preferredLanguage, 'bleDisplayingLetter', {
+                    letter: lastSentLetter,
+                  })
+                : learnMessage(preferredLanguage, 'bleReady')
               : isScanning
-              ? `Searching for ${BLE_DEVICE_NAME}...`
+              ? learnMessage(preferredLanguage, 'bleSearching', {
+                  device: BLE_DEVICE_NAME,
+                })
               : isConnecting
-              ? `Pairing with ${BLE_DEVICE_NAME}...`
-              : `Pair with ${BLE_DEVICE_NAME} over Bluetooth`}
+              ? learnMessage(preferredLanguage, 'blePairing', {
+                  device: BLE_DEVICE_NAME,
+                })
+              : learnMessage(preferredLanguage, 'blePair', {
+                  device: BLE_DEVICE_NAME,
+                })}
           </Text>
         </View>
 
@@ -159,7 +175,9 @@ export function BleConnectionCard({
           <Text style={styles.errorText}>{errorMessage}</Text>
           {onDismissError && (
             <Pressable onPress={onDismissError} style={styles.dismissBtn}>
-              <Text style={styles.dismissText}>Dismiss</Text>
+              <Text style={styles.dismissText}>
+                {learnMessage(preferredLanguage, 'dismiss')}
+              </Text>
             </Pressable>
           )}
         </View>

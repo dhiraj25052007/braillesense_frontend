@@ -412,6 +412,9 @@ export default function HomeScreen({
             {tab === 'Learn' && (
               <LearnScreen
                 lessons={lessons}
+                preferredLanguage={
+                  child?.preferredLanguage ?? user?.preferredLanguage ?? 'English'
+                }
                 loading={loadingLessons}
                 errorMessage={lessonError}
                 onRetry={fetchPublishedLessons}

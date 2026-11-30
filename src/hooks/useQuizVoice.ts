@@ -19,6 +19,7 @@ import { useStt } from './useStt';
 export type UseQuizVoiceOptions = {
   currentQuestion: TestQuestion | undefined;
   onOptionMatched: (questionId: string, optionId: string, label: string) => void;
+  preferredLanguage?: VoiceLanguage;
   speakOnMatch?: boolean;
   autoRestart?: boolean;
 };
@@ -26,39 +27,49 @@ export type UseQuizVoiceOptions = {
 export function useQuizVoice({
   currentQuestion,
   onOptionMatched,
+  preferredLanguage,
   speakOnMatch = true,
   autoRestart = false,
 }: UseQuizVoiceOptions) {
-  const [voiceLanguage, setVoiceLanguage] = useState<VoiceLanguage>('English');
+  const [savedVoiceLanguage, setSavedVoiceLanguage] = useState<VoiceLanguage>(
+    preferredLanguage ?? 'English',
+  );
+  const voiceLanguage = preferredLanguage ?? savedVoiceLanguage;
   const [voiceAnswerFeedback, setVoiceAnswerFeedback] = useState('');
   const [voiceAnswerSuccess, setVoiceAnswerSuccess] = useState(true);
 
   useEffect(() => {
+    if (preferredLanguage) {
+      setSavedVoiceLanguage(preferredLanguage);
+      return;
+    }
+
+    let active = true;
     getSavedVoiceLanguage().then((saved) => {
-      if (saved) {
-        setVoiceLanguage(saved);
+      if (active && saved) {
+        setSavedVoiceLanguage(saved);
       }
     });
-  }, []);
+    return () => {
+      active = false;
+    };
+  }, [preferredLanguage]);
 
   const handleToggleVoiceLanguage = useCallback(async () => {
+    if (preferredLanguage) return;
     const nextLang: VoiceLanguage =
       voiceLanguage === 'English'
         ? 'Hindi'
         : voiceLanguage === 'Hindi'
           ? 'Marathi'
           : 'English';
-    setVoiceLanguage(nextLang);
+    setSavedVoiceLanguage(nextLang);
     await saveVoiceLanguage(nextLang);
-  }, [voiceLanguage]);
+  }, [preferredLanguage, voiceLanguage]);
 
   const currentQuestionRef = useRef(currentQuestion);
   const onOptionMatchedRef = useRef(onOptionMatched);
   const recognitionQuestionIdRef = useRef<string | null>(null);
-  useEffect(() => {
-    currentQuestionRef.current = currentQuestion;
-    recognitionQuestionIdRef.current = null;
-  }, [currentQuestion]);
   useEffect(() => {
     onOptionMatchedRef.current = onOptionMatched;
   }, [onOptionMatched]);
@@ -117,6 +128,15 @@ export function useQuizVoice({
       handleSpokenSpeechResult(text);
     },
   });
+
+  useEffect(() => {
+    const previousQuestion = currentQuestionRef.current;
+    currentQuestionRef.current = currentQuestion;
+    recognitionQuestionIdRef.current = null;
+    if (previousQuestion && previousQuestion._id !== currentQuestion?._id) {
+      rawStopListening().catch(() => {});
+    }
+  }, [currentQuestion, rawStopListening]);
 
   // Ensure any ongoing TTS is stopped before opening the microphone.
   const startListeningAnswer = useCallback(async () => {

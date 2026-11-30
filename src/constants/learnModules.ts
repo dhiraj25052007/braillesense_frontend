@@ -19,9 +19,21 @@ import {
   encodeAlphabetToByte,
   normalizeGrade1Alphabet,
 } from '../services/brailleEncoder';
-import type { Lesson } from '../types';
+import type {
+  Lesson,
+  LessonItemTranslations,
+  LessonTranslations,
+  PreferredLanguage,
+} from '../types';
 import type { ImageSourcePropType } from 'react-native';
 import { moduleIcons } from '../assets/icons';
+import {
+  generatedAlphabetExplanation,
+  generatedItemExplanation,
+  generatedNumberExplanation,
+  getModuleCopy,
+  getPrologueCopy,
+} from './learnLocales';
 
 export type LearnModuleId =
   | 'prologue'
@@ -38,6 +50,7 @@ export type LearnModuleItem = {
   character: string;
   braillePattern: number[];
   explanation?: string;
+  translations?: LessonItemTranslations;
   subtitle?: string;
   guidanceSteps?: string[];
   supportsBle: boolean;
@@ -57,50 +70,37 @@ export type LearnModuleDefinition = {
   missingContentMessage?: string;
 };
 
-const PROLOGUE_ITEMS: LearnModuleItem[] = [
+function buildPrologueItems(language: PreferredLanguage): LearnModuleItem[] {
+  return [
   {
     id: 'prologue_tactile_sensitivity',
-    character: 'Touch Warm-Up',
-    subtitle: 'Increasing tactile sensitivity',
+    character: getPrologueCopy(language, 'prologue_tactile_sensitivity').character,
+    subtitle: getPrologueCopy(language, 'prologue_tactile_sensitivity').subtitle,
     braillePattern: [1, 2, 3, 4, 5, 6],
-    explanation:
-      'Gently glide the pad of your index finger from left to right. Keep a light, relaxed touch so your fingertips can feel each raised dot clearly.',
-    guidanceSteps: [
-      'Rest your index and middle fingertips lightly on the cell.',
-      'Move smoothly from left to right without pressing down hard.',
-      'Compare raised dots with flat spaces to build touch memory.',
-    ],
+    explanation: getPrologueCopy(language, 'prologue_tactile_sensitivity').explanation,
+    guidanceSteps: getPrologueCopy(language, 'prologue_tactile_sensitivity').guidanceSteps,
     supportsBle: true,
   },
   {
     id: 'prologue_grid_introduction',
-    character: '6-Dot Grid',
-    subtitle: 'Grid introduction',
+    character: getPrologueCopy(language, 'prologue_grid_introduction').character,
+    subtitle: getPrologueCopy(language, 'prologue_grid_introduction').subtitle,
     braillePattern: [1, 2, 3, 4, 5, 6],
-    explanation:
-      'Every Braille cell has 6 dot positions arranged in 2 columns and 3 rows. Dots 1, 2, and 3 are on the left; dots 4, 5, and 6 are on the right.',
-    guidanceSteps: [
-      'Left column (top to bottom): Dot 1, Dot 2, Dot 3.',
-      'Right column (top to bottom): Dot 4, Dot 5, Dot 6.',
-      'Different combinations of raised dots form letters, numbers, and words.',
-    ],
+    explanation: getPrologueCopy(language, 'prologue_grid_introduction').explanation,
+    guidanceSteps: getPrologueCopy(language, 'prologue_grid_introduction').guidanceSteps,
     supportsBle: true,
   },
   {
     id: 'prologue_how_to_read',
-    character: 'Read Braille',
-    subtitle: 'How to read Braille',
+    character: getPrologueCopy(language, 'prologue_how_to_read').character,
+    subtitle: getPrologueCopy(language, 'prologue_how_to_read').subtitle,
     braillePattern: [1, 2],
-    explanation:
-      'Read Braille from left to right, one cell at a time. Start by feeling the top dots (1 and 4), then middle (2 and 5), then bottom (3 and 6).',
-    guidanceSteps: [
-      'Locate the top row first to orient your fingertip in the cell.',
-      'Count which dots are raised (for example, dots 1 and 2 make letter B).',
-      'Listen to the spoken clue while feeling the pattern to lock it in.',
-    ],
+    explanation: getPrologueCopy(language, 'prologue_how_to_read').explanation,
+    guidanceSteps: getPrologueCopy(language, 'prologue_how_to_read').guidanceSteps,
     supportsBle: true,
   },
-];
+  ];
+}
 
 const NUMBER_TO_LETTER: Record<string, string> = {
   '1': 'A',
@@ -117,8 +117,44 @@ const NUMBER_TO_LETTER: Record<string, string> = {
 
 const GRADE1_LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
 
-function buildAlphabetItems(letterLessons: Lesson[]): LearnModuleItem[] {
-  const publishedItems = mapLessonsToItems(letterLessons, true);
+function localizedText(
+  translated: string | undefined,
+  english: string | undefined,
+): string | undefined {
+  return translated?.trim() || english?.trim() || undefined;
+}
+
+function translatedExplanation(
+  language: PreferredLanguage,
+  translations: LessonItemTranslations | undefined,
+  english: string | undefined,
+): string | undefined {
+  const translation = language === 'Hindi'
+    ? translations?.hi?.explanation
+    : language === 'Marathi'
+      ? translations?.mr?.explanation
+      : undefined;
+  return localizedText(translation, english);
+}
+
+function translatedLessonTitle(
+  language: PreferredLanguage,
+  translations: LessonTranslations | undefined,
+  english: string,
+): string {
+  const translation = language === 'Hindi'
+    ? translations?.hi?.title
+    : language === 'Marathi'
+      ? translations?.mr?.title
+      : undefined;
+  return localizedText(translation, english) ?? english;
+}
+
+function buildAlphabetItems(
+  letterLessons: Lesson[],
+  language: PreferredLanguage,
+): LearnModuleItem[] {
+  const publishedItems = mapLessonsToItems(letterLessons, true, language);
   const publishedByLetter = new Map<string, LearnModuleItem>();
   for (const item of publishedItems) {
     const letter = item.character.trim().toUpperCase();
@@ -137,10 +173,9 @@ function buildAlphabetItems(letterLessons: Lesson[]): LearnModuleItem[] {
       braillePattern: byteToDots(encodedByte ?? 0),
       explanation:
         published?.explanation ??
-        `Grade 1 Braille letter ${letter} uses dots ${[1, 2, 3, 4, 5, 6]
-          .filter((dot) => ((encodedByte ?? 0) & (1 << (dot - 1))) !== 0)
-          .join(', ')}.`,
-      subtitle: published?.subtitle ?? 'Grade 1 alphabet',
+        generatedAlphabetExplanation(language, letter, byteToDots(encodedByte ?? 0)),
+      translations: published?.translations,
+      subtitle: published?.subtitle ?? (language === 'Hindi' ? 'ग्रेड 1 अंग्रेज़ी वर्णमाला' : language === 'Marathi' ? 'ग्रेड १ इंग्रजी वर्णमाला' : 'Grade 1 alphabet'),
       supportsBle: true,
     };
   });
@@ -152,8 +187,11 @@ function byteToDots(byte: number): number[] {
   );
 }
 
-function buildNumberItems(numberLessons: Lesson[]): LearnModuleItem[] {
-  const publishedItems = mapLessonsToItems(numberLessons, false);
+function buildNumberItems(
+  numberLessons: Lesson[],
+  language: PreferredLanguage,
+): LearnModuleItem[] {
+  const publishedItems = mapLessonsToItems(numberLessons, false, language);
   const publishedByDigit = new Map<string, LearnModuleItem>();
   for (const item of publishedItems) {
     if (/^[0-9]$/.test(item.character) && !publishedByDigit.has(item.character)) {
@@ -171,8 +209,9 @@ function buildNumberItems(numberLessons: Lesson[]): LearnModuleItem[] {
       braillePattern: byteToDots(letterByte ?? 0),
       explanation:
         sourceItem?.explanation ??
-        `The number ${digit} uses the Grade 1 number sign followed by the Braille pattern for ${NUMBER_TO_LETTER[digit]}.`,
-      subtitle: sourceItem?.subtitle ?? 'Grade 1 number',
+        generatedNumberExplanation(language, digit, NUMBER_TO_LETTER[digit]),
+      translations: sourceItem?.translations,
+      subtitle: sourceItem?.subtitle ?? (language === 'Hindi' ? 'ग्रेड 1 अंग्रेज़ी संख्या' : language === 'Marathi' ? 'ग्रेड १ इंग्रजी संख्या' : 'Grade 1 number'),
       supportsBle: true,
     };
   });
@@ -186,6 +225,7 @@ function lessonMatchesKeyword(lesson: Lesson, keywords: string[]): boolean {
 function mapLessonsToItems(
   matchedLessons: Lesson[],
   allowBleForAlphabets: boolean,
+  language: PreferredLanguage,
 ): LearnModuleItem[] {
   const items: LearnModuleItem[] = [];
   for (const lesson of matchedLessons) {
@@ -203,8 +243,15 @@ function mapLessonsToItems(
           : Array.isArray(item.braillePattern)
             ? item.braillePattern
             : [],
-        explanation: item.explanation,
-        subtitle: lesson.title,
+        explanation: translatedExplanation(language, item.translations, item.explanation)
+          ?? (
+            (allowBleForAlphabets && normalizeGrade1Alphabet(item.character) !== null) ||
+            (lesson.category === 'Numbers' && /^[0-9]$/.test(item.character))
+              ? undefined
+              : generatedItemExplanation(language, item.character)
+          ),
+        translations: item.translations,
+        subtitle: translatedLessonTitle(language, lesson.translations, lesson.title),
         supportsBle:
           allowBleForAlphabets &&
           normalizeGrade1Alphabet(item.character) !== null,
@@ -218,7 +265,10 @@ function mapLessonsToItems(
  * Builds the ordered list of 7 Learn modules using published backend lessons
  * while keeping unsupported or unpublished modules clearly identified.
  */
-export function buildLearnModules(lessons: Lesson[]): LearnModuleDefinition[] {
+export function buildLearnModules(
+  lessons: Lesson[],
+  language: PreferredLanguage = 'English',
+): LearnModuleDefinition[] {
   const safeLessons = Array.isArray(lessons) ? lessons : [];
 
   const letterLessons = safeLessons.filter((l) => l.category === 'Letters');
@@ -241,30 +291,38 @@ export function buildLearnModules(lessons: Lesson[]): LearnModuleDefinition[] {
     (l) => l.category === 'Words' && !specializedIds.has(l._id),
   );
 
-  const alphabetItems = buildAlphabetItems(letterLessons);
-  const numberItems = buildNumberItems(numberLessons);
-  const smallWordItems = mapLessonsToItems(wordLessons, false);
-  const mathItems = mapLessonsToItems(mathLessons, false);
-  const punctuationItems = mapLessonsToItems(punctuationLessons, false);
-  const grade2Items = mapLessonsToItems(grade2Lessons, false);
+  const alphabetItems = buildAlphabetItems(letterLessons, language);
+  const numberItems = buildNumberItems(numberLessons, language);
+  const smallWordItems = mapLessonsToItems(wordLessons, false, language);
+  const mathItems = mapLessonsToItems(mathLessons, false, language);
+  const punctuationItems = mapLessonsToItems(punctuationLessons, false, language);
+  const grade2Items = mapLessonsToItems(grade2Lessons, false, language);
+
+  const prologue = getModuleCopy(language, 'prologue');
+  const alphabets = getModuleCopy(language, 'alphabets');
+  const numbers = getModuleCopy(language, 'numbers');
+  const smallWords = getModuleCopy(language, 'small_words');
+  const mathSymbols = getModuleCopy(language, 'math_symbols');
+  const punctuation = getModuleCopy(language, 'punctuation');
+  const grade2Words = getModuleCopy(language, 'grade2_words');
 
   return [
     {
       id: 'prologue',
-      title: 'Prologue',
-      description: 'Tactile sensitivity, 6-dot grid & how to read',
+      title: prologue.title,
+      description: prologue.description,
       icon: moduleIcons.prologue,
       cardBg: Colors.yellowLight,
       accentBg: '#FDE49E',
       accentColor: Colors.yellow,
-      items: PROLOGUE_ITEMS,
+      items: buildPrologueItems(language),
       sourceLessons: [],
       isGuided: true,
     },
     {
       id: 'alphabets',
-      title: 'Alphabets',
-      description: 'Grade 1 English alphabets A–Z',
+      title: alphabets.title,
+      description: alphabets.description,
       icon: moduleIcons.alphabets,
       cardBg: Colors.purpleLight,
       accentBg: '#D8CEFB',
@@ -272,15 +330,12 @@ export function buildLearnModules(lessons: Lesson[]): LearnModuleDefinition[] {
       items: alphabetItems,
       sourceLessons: letterLessons,
       isGuided: false,
-      missingContentMessage:
-        alphabetItems.length === 0
-          ? 'No published Grade 1 Alphabet lessons were found from the backend yet. Please check back or refresh once an administrator publishes alphabet lessons.'
-          : undefined,
+      missingContentMessage: alphabetItems.length === 0 ? alphabets.missing : undefined,
     },
     {
       id: 'numbers',
-      title: 'Numbers',
-      description: 'Grade 1 Braille numbers 0–9',
+      title: numbers.title,
+      description: numbers.description,
       icon: moduleIcons.numbers,
       cardBg: Colors.blueLight,
       accentBg: '#C4E1FC',
@@ -293,8 +348,8 @@ export function buildLearnModules(lessons: Lesson[]): LearnModuleDefinition[] {
     },
     {
       id: 'small_words',
-      title: 'Small Words',
-      description: 'Fruits & Colours',
+      title: smallWords.title,
+      description: smallWords.description,
       icon: moduleIcons.smallWords,
       cardBg: Colors.mint,
       accentBg: '#BEEBD5',
@@ -302,15 +357,12 @@ export function buildLearnModules(lessons: Lesson[]): LearnModuleDefinition[] {
       items: smallWordItems,
       sourceLessons: wordLessons,
       isGuided: false,
-      missingContentMessage:
-        smallWordItems.length === 0
-          ? 'Small Words lessons (Fruits & Colours) have not been published to the curriculum yet.'
-          : undefined,
+      missingContentMessage: smallWordItems.length === 0 ? smallWords.missing : undefined,
     },
     {
       id: 'math_symbols',
-      title: 'Math Symbols',
-      description: 'Mathematical symbols',
+      title: mathSymbols.title,
+      description: mathSymbols.description,
       icon: moduleIcons.mathSymbols,
       cardBg: Colors.coralLight,
       accentBg: '#FFCBC0',
@@ -318,15 +370,12 @@ export function buildLearnModules(lessons: Lesson[]): LearnModuleDefinition[] {
       items: mathItems,
       sourceLessons: mathLessons,
       isGuided: false,
-      missingContentMessage:
-        mathItems.length === 0
-          ? 'Math Symbols curriculum content is not published yet. Unsupported symbols are not fabricated or sent to the hardware.'
-          : undefined,
+      missingContentMessage: mathItems.length === 0 ? mathSymbols.missing : undefined,
     },
     {
       id: 'punctuation',
-      title: 'Punctuation',
-      description: 'Punctuation marks',
+      title: punctuation.title,
+      description: punctuation.description,
       icon: moduleIcons.punctuation,
       cardBg: '#F6E8FF',
       accentBg: '#E7CCFA',
@@ -334,15 +383,12 @@ export function buildLearnModules(lessons: Lesson[]): LearnModuleDefinition[] {
       items: punctuationItems,
       sourceLessons: punctuationLessons,
       isGuided: false,
-      missingContentMessage:
-        punctuationItems.length === 0
-          ? 'Punctuation marks curriculum content is not published yet. Refresh once an administrator adds punctuation lessons.'
-          : undefined,
+      missingContentMessage: punctuationItems.length === 0 ? punctuation.missing : undefined,
     },
     {
       id: 'grade2_words',
-      title: 'Grade 2 Words',
-      description: 'Simple Grade 2 contractions & words',
+      title: grade2Words.title,
+      description: grade2Words.description,
       icon: moduleIcons.gradeTwoWords,
       cardBg: '#E8F4F8',
       accentBg: '#CBE6F0',
@@ -350,10 +396,7 @@ export function buildLearnModules(lessons: Lesson[]): LearnModuleDefinition[] {
       items: grade2Items,
       sourceLessons: grade2Lessons,
       isGuided: false,
-      missingContentMessage:
-        grade2Items.length === 0
-          ? 'Grade 2 contractions and words curriculum content is not published yet.'
-          : undefined,
+      missingContentMessage: grade2Items.length === 0 ? grade2Words.missing : undefined,
     },
   ];
 }

@@ -13,6 +13,7 @@ import {
   isTtsAvailable,
   speak as rawSpeak,
   stopSpeaking as rawStop,
+  type VoiceLangTag,
 } from '../services/voiceService';
 
 export type UseTtsOptions = {
@@ -35,7 +36,7 @@ export function useTts({ defaultAutoSpeak = true }: UseTtsOptions = {}) {
   }, []);
 
   const speak = useCallback(
-    async (text: string, lang: 'en-US' | 'hi-IN' = 'en-US') => {
+    async (text: string, lang: VoiceLangTag = 'en-US') => {
       if (!available || !text?.trim()) return;
       if (mountedRef.current) setSpeaking(true);
       try {

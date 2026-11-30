@@ -18,12 +18,12 @@ import {
 import { Colors, brailleDotsToUnicode } from '../../constants/theme';
 import { useBle } from '../../hooks/useBle';
 import {
-  getSavedVoiceLanguage,
-  saveVoiceLanguage,
   speakLessonItem,
   stopSpeaking,
   type VoiceLanguage,
 } from '../../services/voiceService';
+import { learnMessage } from '../../constants/learnLocales';
+import type { PreferredLanguage } from '../../types';
 import { actionIcons } from '../../assets/icons';
 
 function brailleDotsToByte(dots: number[]): number {
@@ -32,6 +32,7 @@ function brailleDotsToByte(dots: number[]): number {
 
 export type LearnModuleScreenProps = {
   module: LearnModuleDefinition;
+  preferredLanguage: PreferredLanguage;
   currentIndex: number;
   completedItems: string[];
   moduleCompletedBanner: boolean;
@@ -49,6 +50,7 @@ export type LearnModuleScreenProps = {
 
 export function LearnModuleScreen({
   module,
+  preferredLanguage,
   currentIndex,
   completedItems,
   moduleCompletedBanner,
@@ -82,7 +84,7 @@ export function LearnModuleScreen({
   // Voice / TTS states
   const [autoSpeak, setAutoSpeak] = useState(true);
   const [hardwareCommandFeedback, setHardwareCommandFeedback] = useState('');
-  const [voiceLanguage, setVoiceLanguage] = useState<VoiceLanguage>('English');
+  const voiceLanguage: VoiceLanguage = preferredLanguage;
   const [showBleControls, setShowBleControls] = useState(false);
   const [selectedDots, setSelectedDots] = useState<number[]>(
     selectedItem?.braillePattern ?? [],
@@ -101,23 +103,6 @@ export function LearnModuleScreen({
     setNumberSequenceStep(0);
     setPatternWriteError('');
   }, [module.id, selectedItem?.id, selectedItem?.braillePattern]);
-
-  useEffect(() => {
-    getSavedVoiceLanguage().then((saved) => {
-      if (saved) setVoiceLanguage(saved);
-    });
-  }, []);
-
-  const handleToggleVoiceLanguage = useCallback(async () => {
-    const nextLang: VoiceLanguage =
-      voiceLanguage === 'English'
-        ? 'Hindi'
-        : voiceLanguage === 'Hindi'
-          ? 'Marathi'
-          : 'English';
-    setVoiceLanguage(nextLang);
-    await saveVoiceLanguage(nextLang);
-  }, [voiceLanguage]);
 
   const isMountedRef = useRef(true);
   useEffect(() => {
@@ -197,7 +182,9 @@ export function LearnModuleScreen({
   const handleHardwareCommand = useCallback(
     (command: HardwareCommand) => {
       onLearningInteraction?.();
-      setHardwareCommandFeedback(`Hardware button: ${command}`);
+      setHardwareCommandFeedback(
+        learnMessage(preferredLanguage, 'hardwareButton', { command }),
+      );
       if (hardwareFeedbackTimerRef.current) {
         clearTimeout(hardwareFeedbackTimerRef.current);
       }
@@ -215,7 +202,7 @@ export function LearnModuleScreen({
         handleRepeat();
       }
     },
-    [handleNextChar, handlePrevChar, handleRepeat, onLearningInteraction],
+    [handleNextChar, handlePrevChar, handleRepeat, onLearningInteraction, preferredLanguage],
   );
 
   const {
@@ -313,9 +300,11 @@ export function LearnModuleScreen({
           }}
           style={styles.backBtn}
           accessibilityRole="button"
-          accessibilityLabel="Back to modules"
+          accessibilityLabel={learnMessage(preferredLanguage, 'accessibilityBackModules')}
         >
-          <Text style={styles.backBtnText}>← Modules</Text>
+          <Text style={styles.backBtnText}>
+            {learnMessage(preferredLanguage, 'backToModules')}
+          </Text>
         </Pressable>
 
         <View style={styles.headerCenter}>
@@ -327,7 +316,11 @@ export function LearnModuleScreen({
           </View>
           {items.length > 0 && (
             <Text style={styles.itemCounter}>
-              Item {safeIndex + 1} of {items.length} • {moduleLearntCount} learnt
+              {learnMessage(preferredLanguage, 'itemCounter', {
+                current: safeIndex + 1,
+                total: items.length,
+                done: moduleLearntCount,
+              })}
             </Text>
           )}
         </View>
@@ -339,7 +332,7 @@ export function LearnModuleScreen({
             bleStatus === 'connected' && styles.bleCompactPillConnected,
           ]}
           accessibilityRole="button"
-          accessibilityLabel="Toggle hardware connection details"
+          accessibilityLabel={learnMessage(preferredLanguage, 'accessibilityToggleHardware')}
         >
           <Text
             style={[
@@ -355,6 +348,7 @@ export function LearnModuleScreen({
       {showBleControls && (
         <BleConnectionCard
           status={bleStatus}
+          preferredLanguage={preferredLanguage}
           deviceName={bleDeviceName}
           errorMessage={bleErrorMessage}
           lastSentLetter={lastSentLetter}
@@ -387,14 +381,16 @@ export function LearnModuleScreen({
         <View style={styles.verifyingBanner}>
           <ActivityIndicator size="small" color={Colors.purple} />
           <Text style={styles.verifyingText}>
-            Verifying curriculum with backend...
+            {learnMessage(preferredLanguage, 'verifying')}
           </Text>
         </View>
       )}
 
       {!!verificationError && (
         <View style={styles.unavailableCard}>
-          <Text style={styles.unavailableTitle}>Lesson Unavailable</Text>
+          <Text style={styles.unavailableTitle}>
+            {learnMessage(preferredLanguage, 'lessonUnavailable')}
+          </Text>
           <Text style={styles.unavailableText}>{verificationError}</Text>
         </View>
       )}
@@ -404,17 +400,19 @@ export function LearnModuleScreen({
           <Text style={styles.completedBannerEmoji}></Text>
           <View style={styles.completedBannerCopy}>
             <Text style={styles.completedBannerTitle}>
-              {module.title} Complete!
+              {learnMessage(preferredLanguage, 'moduleComplete', { module: module.title })}
             </Text>
             <Text style={styles.completedBannerText}>
-              Great work! You have finished all items in this module.
+              {learnMessage(preferredLanguage, 'moduleCompleteMessage')}
             </Text>
           </View>
           <Pressable
             onPress={onBackToGrid}
             style={styles.completedBannerBtn}
           >
-            <Text style={styles.completedBannerBtnText}>Modules</Text>
+            <Text style={styles.completedBannerBtnText}>
+              {learnMessage(preferredLanguage, 'modules')}
+            </Text>
           </Pressable>
         </View>
       )}
@@ -430,18 +428,22 @@ export function LearnModuleScreen({
         <View style={styles.emptyCard}>
           <Image source={module.icon} style={styles.emptyIcon} resizeMode="contain" />
           <Text style={styles.emptyTitle}>
-            {module.title} Content Not Available Yet
+            {learnMessage(preferredLanguage, 'noModuleContent', { module: module.title })}
           </Text>
           <Text style={styles.emptyText}>
             {module.missingContentMessage ||
-              'No curriculum items are published for this module yet.'}
+              learnMessage(preferredLanguage, 'noCurriculumItems')}
           </Text>
           <View style={styles.emptyActions}>
             <Pressable style={styles.refreshBtn} onPress={onRetry}>
-              <Text style={styles.refreshBtnText}> Refresh</Text>
+              <Text style={styles.refreshBtnText}>
+                {learnMessage(preferredLanguage, 'refresh')}
+              </Text>
             </Pressable>
             <Pressable style={styles.backToGridBtn} onPress={onBackToGrid}>
-              <Text style={styles.backToGridBtnText}>← Back to Modules</Text>
+              <Text style={styles.backToGridBtnText}>
+                {learnMessage(preferredLanguage, 'backToModules')}
+              </Text>
             </Pressable>
           </View>
         </View>
@@ -463,23 +465,23 @@ export function LearnModuleScreen({
                     isItemLearnt && styles.learntStatusTextDone,
                   ]}
                 >
-                  {isItemLearnt ? ' Learnt' : 'Learning'}
+                  {learnMessage(
+                    preferredLanguage,
+                    isItemLearnt ? 'learned' : 'learning',
+                  )}
                 </Text>
               </View>
 
               <View style={styles.topRightControls}>
-                <Pressable
+                <View
                   style={[
                     styles.voiceLangPill,
-                    voiceLanguage === 'Hindi' && styles.voiceLangPillHindi,
-                    voiceLanguage === 'Marathi' && styles.voiceLangPillMarathi,
                   ]}
-                  onPress={handleToggleVoiceLanguage}
                 >
                   <Text style={styles.voiceLangPillText}>
-                     {voiceLanguage}
+                    {voiceLanguage}
                   </Text>
-                </Pressable>
+                </View>
 
                 <Pressable
                   style={[
@@ -494,7 +496,7 @@ export function LearnModuleScreen({
                       autoSpeak && styles.autoSpeakPillTextActive,
                     ]}
                   >
-                    {autoSpeak ? ' Auto: ON' : ' Auto: OFF'}
+                    {learnMessage(preferredLanguage, autoSpeak ? 'autoOn' : 'autoOff')}
                   </Text>
                 </Pressable>
               </View>
@@ -527,7 +529,7 @@ export function LearnModuleScreen({
             {isNumbersModule && (
               <View style={styles.numberSequenceBox}>
                 <Text style={styles.numberSequenceTitle}>
-                  Tactile number sequence
+                  {learnMessage(preferredLanguage, 'numberSequence')}
                 </Text>
                 <View style={styles.numberSequenceCells}>
                   <View
@@ -541,7 +543,9 @@ export function LearnModuleScreen({
                       size={15}
                       activeColor={Colors.coral}
                     />
-                    <Text style={styles.numberSequenceLabel}>1. Number sign</Text>
+                    <Text style={styles.numberSequenceLabel}>
+                      {learnMessage(preferredLanguage, 'numberSign')}
+                    </Text>
                     <Text style={styles.numberSequenceByte}>0x3C</Text>
                   </View>
                   <View
@@ -555,7 +559,11 @@ export function LearnModuleScreen({
                       size={15}
                       activeColor={Colors.purple}
                     />
-                    <Text style={styles.numberSequenceLabel}>2. Digit {selectedItem.character}</Text>
+                    <Text style={styles.numberSequenceLabel}>
+                      {learnMessage(preferredLanguage, 'digit', {
+                        digit: selectedItem.character,
+                      })}
+                    </Text>
                     <Text style={styles.numberSequenceByte}>
                       {`0x${brailleDotsToByte(selectedItem.braillePattern)
                         .toString(16)
@@ -593,7 +601,9 @@ export function LearnModuleScreen({
                         );
                       }}
                       accessibilityRole="checkbox"
-                      accessibilityLabel={`Toggle Braille dot ${dot}`}
+                      accessibilityLabel={learnMessage(preferredLanguage, 'toggleDot', {
+                        dot,
+                      })}
                       accessibilityState={{ checked: isRaised }}
                     >
                       <Text style={dotTextStyle}>{dot}</Text>
@@ -616,7 +626,7 @@ export function LearnModuleScreen({
             {isPrologue && (
               <View style={styles.patternControls}>
                 <Text style={styles.patternControlsHint}>
-                  Tap dots 1–6 to change the practice cell.
+                  {learnMessage(preferredLanguage, 'tapDots')}
                 </Text>
               </View>
             )}
@@ -625,8 +635,10 @@ export function LearnModuleScreen({
             )}
             <Text style={styles.dotsSummaryText}>
               {raisedDots.length > 0
-                ? `Raised dots: ${raisedDots.join(', ')}`
-                : 'Flat cell (no raised dots)'}
+                ? learnMessage(preferredLanguage, 'raisedDots', {
+                    dots: raisedDots.join(', '),
+                  })
+                : learnMessage(preferredLanguage, 'flatCell')}
             </Text>
 
             {/* Explanation / Pronunciation / Learning Hint */}
@@ -659,8 +671,7 @@ export function LearnModuleScreen({
               !isNumbersModule && (
               <View style={styles.blePausedNotice}>
                 <Text style={styles.blePausedText}>
-                  ESP32 display paused — hardware supports Grade 1 A–Z letters
-                  only.
+                  {learnMessage(preferredLanguage, 'hardwarePaused')}
                 </Text>
               </View>
             )}
@@ -684,43 +695,49 @@ export function LearnModuleScreen({
                 onPress={handlePrevChar}
                 disabled={safeIndex === 0}
                 accessibilityRole="button"
-                accessibilityLabel="Previous item"
+                accessibilityLabel={learnMessage(preferredLanguage, 'previousItem')}
               >
                 <Image source={actionIcons.back} style={styles.controlIcon} resizeMode="contain" />
-                <Text style={styles.navBtnText}>Previous</Text>
+                <Text style={styles.navBtnText}>
+                  {learnMessage(preferredLanguage, 'previous')}
+                </Text>
               </Pressable>
 
               <Pressable
                 style={styles.repeatBtn}
                 onPress={handleRepeat}
                 accessibilityRole="button"
-                accessibilityLabel="Repeat item"
+                accessibilityLabel={learnMessage(preferredLanguage, 'repeatItem')}
               >
                 <Image source={actionIcons.repeat} style={styles.controlIcon} resizeMode="contain" />
-                <Text style={styles.repeatBtnText}>Repeat</Text>
+                <Text style={styles.repeatBtnText}>
+                  {learnMessage(preferredLanguage, 'repeat')}
+                </Text>
               </Pressable>
 
               <Pressable
                 style={styles.nextBtn}
                 onPress={handleNextChar}
                 accessibilityRole="button"
-                accessibilityLabel={isLastItem ? 'Finish module' : 'Next item'}
+                accessibilityLabel={learnMessage(
+                  preferredLanguage,
+                  isLastItem ? 'finishModule' : 'nextItem',
+                )}
               >
                 <Image source={actionIcons.next} style={styles.controlIcon} resizeMode="contain" />
                 <Text style={styles.nextBtnText}>
                   {isLastItem
                     ? isAlphabetsModule
-                      ? 'Finish '
-                      : 'Complete '
-                    : 'Next →'}
+                      ? learnMessage(preferredLanguage, 'finish')
+                      : learnMessage(preferredLanguage, 'complete')
+                    : learnMessage(preferredLanguage, 'next')}
                 </Text>
               </Pressable>
             </View>
 
             {isAlphabetsModule && !isLastItem && (
               <Text style={styles.checkpointHintText}>
-                Next marks this letter as learnt • Quick quiz after every 5
-                letters
+                {learnMessage(preferredLanguage, 'checkpointHint')}
               </Text>
             )}
 
@@ -729,13 +746,18 @@ export function LearnModuleScreen({
               onPress={() => onToggleItemComplete(selectedItem.id)}
             >
               <Text style={styles.manualToggleLinkText}>
-                {isItemLearnt ? 'Mark as not learnt' : 'Mark as learnt now'}
+                {learnMessage(
+                  preferredLanguage,
+                  isItemLearnt ? 'markNotLearnt' : 'markLearnt',
+                )}
               </Text>
             </Pressable>
           </View>
 
           {/* Compact Item Sequence Overview */}
-          <Text style={styles.sequenceHeading}>All items in {module.title}</Text>
+          <Text style={styles.sequenceHeading}>
+            {learnMessage(preferredLanguage, 'allItems', { module: module.title })}
+          </Text>
           <View style={styles.sequenceGrid}>
             {items.map((item, idx) => {
               const isSelected = idx === safeIndex;

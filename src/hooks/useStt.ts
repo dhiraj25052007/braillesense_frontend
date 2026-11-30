@@ -18,6 +18,7 @@ import {
   stopListening as rawStop,
   VoiceLanguage,
 } from '../services/voiceService';
+import { learnMessage } from '../constants/learnLocales';
 
 export type UseSttOptions = {
   language?: VoiceLanguage;
@@ -44,6 +45,7 @@ export function useStt({
   const acceptedRef = useRef(false);
   const sessionStartedRef = useRef(0);
   const restartTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const languageRef = useRef(language);
 
   // Stable callback refs so initialiseSttListeners doesn't need to re-run
   const onResultRef = useRef(onResult);
@@ -55,6 +57,7 @@ export function useStt({
   useEffect(() => { onErrorRef.current = onError; }, [onError]);
   useEffect(() => { autoRestartRef.current = autoRestart; }, [autoRestart]);
   useEffect(() => { maxDurationRef.current = maxDurationMs; }, [maxDurationMs]);
+  useEffect(() => { languageRef.current = language; }, [language]);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -70,7 +73,7 @@ export function useStt({
       },
       onError: (error) => {
         if (!mountedRef.current) return;
-        const friendly = mapSttError(error);
+        const friendly = mapSttError(error, languageRef.current);
         setSttError(friendly);
         setListening(false);
         listeningRef.current = false;
@@ -112,7 +115,7 @@ export function useStt({
 
   const startListening = useCallback(async () => {
     if (!available) {
-      const msg = 'Voice recognition is not available on this device.';
+      const msg = learnMessage(language, 'sttNotAvailable');
       setSttError(msg);
       onErrorRef.current?.(msg);
       return;
@@ -127,7 +130,9 @@ export function useStt({
 
     const startResult = await rawStart(language);
     if (!startResult.success) {
-      const msg = startResult.error || 'Could not start voice recognition.';
+      const msg = startResult.error
+        ? mapSttError(startResult.error, language)
+        : learnMessage(language, 'sttFailed');
       if (mountedRef.current) setSttError(msg);
       onErrorRef.current?.(msg);
       return;
@@ -166,25 +171,28 @@ export function useStt({
 }
 
 // Map low-level STT error codes to child-friendly messages
-function mapSttError(raw: string): string {
+function mapSttError(raw: string, language: VoiceLanguage): string {
   const lower = raw.toLowerCase();
+  if (lower.includes('voice recognition is not available')) {
+    return learnMessage(language, 'sttNotAvailable');
+  }
   if (lower.includes('permission') || lower.includes('denied')) {
-    return 'Microphone permission is required. Please allow it in your phone settings.';
+    return learnMessage(language, 'sttPermission');
   }
   if (lower.includes('no speech') || lower.includes('no match') || lower.includes('7')) {
-    return "I didn't hear anything. Please try again.";
+    return learnMessage(language, 'sttNoSpeech');
   }
   if (lower.includes('network') || lower.includes('connection')) {
-    return 'Could not connect for voice recognition. Please check your internet.';
+    return learnMessage(language, 'sttNetwork');
   }
   if (lower.includes('timeout') || lower.includes('8')) {
-    return 'Listening timed out. Please try speaking sooner.';
+    return learnMessage(language, 'sttTimeout');
   }
   if (lower.includes('recognizer busy') || lower.includes('busy') || lower.includes('5')) {
-    return 'Voice recognition is busy. Please wait and try again.';
+    return learnMessage(language, 'sttBusy');
   }
   if (lower.includes('language') || lower.includes('locale') || lower.includes('not supported') || lower.includes('unavailable')) {
-    return 'Selected voice language is unavailable on this device. Please check speech settings.';
+    return learnMessage(language, 'sttUnsupported');
   }
-  return 'Voice recognition failed. Please repeat your answer.';
+  return learnMessage(language, 'sttFailed');
 }

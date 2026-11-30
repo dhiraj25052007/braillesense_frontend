@@ -43,11 +43,20 @@ export function LessonFormModal({
 }: LessonFormModalProps) {
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
+  const [titleHindi, setTitleHindi] = useState('');
+  const [titleMarathi, setTitleMarathi] = useState('');
+  const [descriptionHindi, setDescriptionHindi] = useState('');
+  const [descriptionMarathi, setDescriptionMarathi] = useState('');
   const [language, setLanguage] = useState<LessonLanguage>('English');
   const [category, setCategory] = useState<LessonCategory>('Letters');
   const [difficulty, setDifficulty] = useState<LessonDifficulty>('Beginner');
   const [character, setCharacter] = useState('');
   const [explanation, setExplanation] = useState('');
+  const [explanationHindi, setExplanationHindi] = useState('');
+  const [explanationMarathi, setExplanationMarathi] = useState('');
+  const [otherItemExplanations, setOtherItemExplanations] = useState<
+    Array<{ english: string; hindi: string; marathi: string }>
+  >([]);
   const [dots, setDots] = useState<number[]>([]);
   const [isPublished, setIsPublished] = useState(true);
   const [localError, setLocalError] = useState('');
@@ -62,6 +71,10 @@ export function LessonFormModal({
     if (mode === 'edit' && initialLesson) {
       setTitle(initialLesson.title ?? '');
       setDescription(initialLesson.description ?? '');
+      setTitleHindi(initialLesson.translations?.hi?.title ?? '');
+      setTitleMarathi(initialLesson.translations?.mr?.title ?? '');
+      setDescriptionHindi(initialLesson.translations?.hi?.description ?? '');
+      setDescriptionMarathi(initialLesson.translations?.mr?.description ?? '');
       setLanguage(initialLesson.language ?? 'English');
       setCategory(initialLesson.category ?? 'Letters');
       setDifficulty(initialLesson.difficulty ?? 'Beginner');
@@ -72,21 +85,39 @@ export function LessonFormModal({
         setCharacter(firstItem.character ?? '');
         setDots(Array.isArray(firstItem.braillePattern) ? [...firstItem.braillePattern] : []);
         setExplanation(firstItem.explanation ?? '');
+        setExplanationHindi(firstItem.translations?.hi?.explanation ?? '');
+        setExplanationMarathi(firstItem.translations?.mr?.explanation ?? '');
       } else {
         setCharacter('');
         setDots([]);
         setExplanation('');
+        setExplanationHindi('');
+        setExplanationMarathi('');
       }
+      setOtherItemExplanations(
+        (initialLesson.content?.slice(1) ?? []).map(item => ({
+          english: item.explanation ?? '',
+          hindi: item.translations?.hi?.explanation ?? '',
+          marathi: item.translations?.mr?.explanation ?? '',
+        })),
+      );
       setLocalError('');
     } else {
       // Create mode: clean slate
       setTitle('');
       setDescription('');
+      setTitleHindi('');
+      setTitleMarathi('');
+      setDescriptionHindi('');
+      setDescriptionMarathi('');
       setLanguage('English');
       setCategory('Letters');
       setDifficulty('Beginner');
       setCharacter('');
       setExplanation('');
+      setExplanationHindi('');
+      setExplanationMarathi('');
+      setOtherItemExplanations([]);
       setDots([]);
       setIsPublished(true);
       setLocalError('');
@@ -124,17 +155,45 @@ export function LessonFormModal({
       explanation:
         explanation.trim() ||
         `Braille pattern for ${trimmedChar}`,
+      translations: {
+        hi: { explanation: explanationHindi.trim() },
+        mr: { explanation: explanationMarathi.trim() },
+      },
     };
 
-    // If editing a lesson that had other items, preserve them
     let combinedContent: LessonItem[] = [primaryItem];
     if (mode === 'edit' && initialLesson?.content && initialLesson.content.length > 1) {
-      combinedContent = [primaryItem, ...initialLesson.content.slice(1)];
+      combinedContent = [
+        primaryItem,
+        ...initialLesson.content.slice(1).map((item, index) => {
+          const draft = otherItemExplanations[index];
+          if (!draft) return item;
+          return {
+            ...item,
+            explanation: draft.english.trim(),
+            translations: {
+              ...item.translations,
+              hi: { ...item.translations?.hi, explanation: draft.hindi.trim() },
+              mr: { ...item.translations?.mr, explanation: draft.marathi.trim() },
+            },
+          };
+        }),
+      ];
     }
 
     const payload: CreateLessonInput = {
       title: title.trim(),
       description: description.trim() || `Learn ${trimmedChar}`,
+      translations: {
+        hi: {
+          title: titleHindi.trim(),
+          description: descriptionHindi.trim(),
+        },
+        mr: {
+          title: titleMarathi.trim(),
+          description: descriptionMarathi.trim(),
+        },
+      },
       language,
       category,
       difficulty,
@@ -190,6 +249,20 @@ export function LessonFormModal({
                 placeholderTextColor={Colors.muted}
                 returnKeyType="next"
               />
+              <TextInput
+                style={[styles.input, styles.translationInput]}
+                value={titleHindi}
+                onChangeText={setTitleHindi}
+                placeholder="Hindi lesson title (optional)"
+                placeholderTextColor={Colors.muted}
+              />
+              <TextInput
+                style={[styles.input, styles.translationInput]}
+                value={titleMarathi}
+                onChangeText={setTitleMarathi}
+                placeholder="Marathi lesson title (optional)"
+                placeholderTextColor={Colors.muted}
+              />
 
               <Text style={styles.formLabel}>Description</Text>
               <TextInput
@@ -202,10 +275,28 @@ export function LessonFormModal({
                 numberOfLines={3}
                 textAlignVertical="top"
               />
+              <TextInput
+                style={[styles.input, styles.inputMultiline, styles.translationInput]}
+                value={descriptionHindi}
+                onChangeText={setDescriptionHindi}
+                placeholder="Hindi lesson description (optional)"
+                placeholderTextColor={Colors.muted}
+                multiline
+                textAlignVertical="top"
+              />
+              <TextInput
+                style={[styles.input, styles.inputMultiline, styles.translationInput]}
+                value={descriptionMarathi}
+                onChangeText={setDescriptionMarathi}
+                placeholder="Marathi lesson description (optional)"
+                placeholderTextColor={Colors.muted}
+                multiline
+                textAlignVertical="top"
+              />
 
               <Text style={styles.formLabel}>Language</Text>
               <View style={styles.segmentRow}>
-                {(['English', 'Hindi'] as const).map((lang) => (
+                {(['English', 'Hindi', 'Marathi'] as const).map((lang) => (
                   <Pressable
                     key={lang}
                     onPress={() => setLanguage(lang)}
@@ -361,6 +452,55 @@ export function LessonFormModal({
                 placeholderTextColor={Colors.muted}
                 returnKeyType="done"
               />
+              <TextInput
+                style={[styles.input, styles.translationInput]}
+                value={explanationHindi}
+                onChangeText={setExplanationHindi}
+                placeholder="Hindi explanation (optional)"
+                placeholderTextColor={Colors.muted}
+                multiline
+              />
+              <TextInput
+                style={[styles.input, styles.translationInput]}
+                value={explanationMarathi}
+                onChangeText={setExplanationMarathi}
+                placeholder="Marathi explanation (optional)"
+                placeholderTextColor={Colors.muted}
+                multiline
+              />
+
+              {initialLesson?.content?.slice(1).map((item, index) => (
+                <View key={item._id ?? `${item.character}-${index}`} style={styles.additionalItem}>
+                  <Text style={styles.sectionHeader}>
+                    Translations for {item.character}
+                  </Text>
+                  {(
+                    [
+                      ['English', 'english'],
+                      ['Hindi', 'hindi'],
+                      ['Marathi', 'marathi'],
+                    ] as const
+                  ).map(([label, key]) => (
+                    <TextInput
+                      key={key}
+                      style={[styles.input, styles.translationInput]}
+                      value={otherItemExplanations[index]?.[key] ?? ''}
+                      onChangeText={(value) =>
+                        setOtherItemExplanations((previous) =>
+                          previous.map((entry, entryIndex) =>
+                            entryIndex === index
+                              ? { ...entry, [key]: value }
+                              : entry,
+                          ),
+                        )
+                      }
+                      placeholder={`${label} explanation for ${item.character}`}
+                      placeholderTextColor={Colors.muted}
+                      multiline
+                    />
+                  ))}
+                </View>
+              ))}
 
               <View style={styles.checkboxRow}>
                 <Pressable
@@ -490,6 +630,12 @@ const styles = StyleSheet.create({
   inputMultiline: {
     minHeight: 70,
     paddingTop: 12,
+  },
+  translationInput: {
+    marginTop: 8,
+  },
+  additionalItem: {
+    marginTop: 18,
   },
   inputChar: {
     fontSize: 18,

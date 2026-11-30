@@ -380,8 +380,10 @@ describe('BleService & LearnScreen Hardware Synchronization', () => {
       expect(
         renderer!.root.findAll(
           (n) =>
-            Array.isArray(n.props.children) &&
-            n.props.children.join('').includes('Item 2 of 26'),
+            (typeof n.props.children === 'string' &&
+              n.props.children.includes('Item 2 of 26')) ||
+            (Array.isArray(n.props.children) &&
+              n.props.children.join('').includes('Item 2 of 26')),
         ).length,
       ).toBeGreaterThan(0);
       expect(mockWriteWithResponse).toHaveBeenCalledTimes(2);
@@ -402,8 +404,10 @@ describe('BleService & LearnScreen Hardware Synchronization', () => {
       expect(
         renderer!.root.findAll(
           (n) =>
-            Array.isArray(n.props.children) &&
-            n.props.children.join('').includes('Item 1 of 26'),
+            (typeof n.props.children === 'string' &&
+              n.props.children.includes('Item 1 of 26')) ||
+            (Array.isArray(n.props.children) &&
+              n.props.children.join('').includes('Item 1 of 26')),
         ).length,
       ).toBeGreaterThan(0);
       expect(mockWriteWithResponse).toHaveBeenCalledTimes(3);

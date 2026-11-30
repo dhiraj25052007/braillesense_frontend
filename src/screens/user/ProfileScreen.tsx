@@ -127,7 +127,7 @@ export function ProfileScreen({
 
       <View style={styles.achievementRow}>
         <View style={[styles.achievementIcon, { backgroundColor: Colors.mint }]}>
-          <Text style={styles.achievementEmoji}></Text>
+          <Text style={styles.achievementEmoji}>🔡</Text>
         </View>
         <View style={styles.achievementCopy}>
           <Text style={styles.achievementTitle}>Character explorer</Text>
@@ -140,7 +140,7 @@ export function ProfileScreen({
 
       <View style={styles.achievementRow}>
         <View style={[styles.achievementIcon, { backgroundColor: Colors.coralLight }]}>
-          <Text style={styles.achievementEmoji}></Text>
+          <Text style={styles.achievementEmoji}>🔥</Text>
         </View>
         <View style={styles.achievementCopy}>
           <Text style={styles.achievementTitle}>Learning streak</Text>

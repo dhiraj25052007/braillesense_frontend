@@ -2,7 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 
 // Keep localhost for Android USB development; forward the port with
 // `adb reverse tcp:5000 tcp:5000` while the device is connected.
-const BASE_URL = 'http://localhost:5000';
+const BASE_URL = 'https://braillesense-backend.onrender.com';
 
 const TOKEN_KEY = 'braillesense_token';
 

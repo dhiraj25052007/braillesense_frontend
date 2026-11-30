@@ -69,6 +69,15 @@ function AppContent() {
     setAuthChild(null);
   };
 
+  const handleUserUpdated = (updatedUser: UserProfile) => {
+    setAuthUser(updatedUser);
+    setAuthChild((currentChild) =>
+      currentChild
+        ? { ...currentChild, preferredLanguage: updatedUser.preferredLanguage }
+        : currentChild,
+    );
+  };
+
   if (checkingAuth) {
     return (
       <SafeAreaView style={styles.loadingScreen} edges={['top', 'bottom', 'left', 'right']}>
@@ -109,7 +118,7 @@ function AppContent() {
         <OnboardingScreen
           user={authUser}
           childName={authChild?.name}
-          onComplete={setAuthUser}
+          onComplete={handleUserUpdated}
         />
       );
     }
@@ -118,7 +127,7 @@ function AppContent() {
       <HomeScreen
         user={authUser}
         child={authChild}
-        onUserUpdated={setAuthUser}
+        onUserUpdated={handleUserUpdated}
         onLogout={handleLogout}
       />
     );

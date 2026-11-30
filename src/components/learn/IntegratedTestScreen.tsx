@@ -21,11 +21,14 @@ import {
   stopSpeaking,
 } from '../../services/voiceService';
 import type { LearningCheckpoint } from '../../types';
+import type { PreferredLanguage } from '../../types';
+import { learnMessage } from '../../constants/learnLocales';
 import { actionIcons } from '../../assets/icons';
 
 export type IntegratedTestScreenProps = {
   quiz: CheckpointQuiz;
-  nextAlphabetLabel: string | null;
+  preferredLanguage: PreferredLanguage;
+  nextItemLabel: string | null;
   onCompleteTest: () => void;
   onExitTest: () => void;
   checkpoint?: LearningCheckpoint | null;
@@ -40,7 +43,8 @@ type QuestionCheckState = 'pending' | 'correct' | 'incorrect';
 
 export function IntegratedTestScreen({
   quiz,
-  nextAlphabetLabel,
+  preferredLanguage,
+  nextItemLabel,
   onCompleteTest,
   onExitTest,
   checkpoint,
@@ -115,7 +119,6 @@ export function IntegratedTestScreen({
 
   const {
     voiceLanguage,
-    handleToggleVoiceLanguage,
     voiceAnswerFeedback,
     setVoiceAnswerFeedback,
     voiceAnswerSuccess,
@@ -127,6 +130,7 @@ export function IntegratedTestScreen({
     sttAvailable,
   } = useQuizVoice({
     currentQuestion: currentQ,
+    preferredLanguage,
     onOptionMatched: handleOptionMatched,
     speakOnMatch: true,
     autoRestart: true,
@@ -195,7 +199,10 @@ export function IntegratedTestScreen({
     const timer = setTimeout(() => {
       if (autoListenStartedKeyRef.current !== qKey && !isListeningRef.current) {
         autoListenStartedKeyRef.current = qKey;
-        speakTestFeedback('Guess the character in front of you.', voiceLanguage)
+        speakTestFeedback(
+          learnMessage(preferredLanguage, 'guessCharacter'),
+          voiceLanguage,
+        )
           .then(() => startListeningAnswer())
           .catch(() => {});
       }
@@ -204,7 +211,7 @@ export function IntegratedTestScreen({
     return () => {
       clearTimeout(timer);
     };
-  }, [quiz.id, currentQ, showSummary, sttAvailable, startListeningAnswer, voiceLanguage]);
+  }, [quiz.id, currentQ, showSummary, sttAvailable, startListeningAnswer, voiceLanguage, preferredLanguage]);
 
   const handleSelectOption = (optionId: string) => {
     if (!currentQ) return;
@@ -246,12 +253,12 @@ export function IntegratedTestScreen({
               : 'skipped'
         ),
       })), false);
-      const msg =
-        voiceLanguage === 'Marathi'
-          ? `बरोबर! हे अक्षर ${validation.correctLabel} आहे.`
-          : voiceLanguage === 'Hindi'
-            ? `सही जवाब! यह अक्षर ${validation.correctLabel} है।`
-            : `Correct! That is letter ${validation.correctLabel}.`;
+      const feedbackKey = currentQ.questionType === 'number'
+        ? 'correctSpokenNumber'
+        : 'correctSpokenLetter';
+      const msg = learnMessage(preferredLanguage, feedbackKey, {
+        label: validation.correctLabel,
+      });
       await speakTestFeedback(msg, voiceLanguage);
     } else {
       setCheckStates((prev) => ({
@@ -269,15 +276,10 @@ export function IntegratedTestScreen({
               ? 'wrong'
               : 'skipped',
       })), false);
-      const msg =
-        voiceLanguage === 'Marathi'
-          ? 'हे उत्तर बरोबर नाही. कृपया पुन्हा प्रयत्न करा.'
-          : voiceLanguage === 'Hindi'
-            ? 'यह सही नहीं है। कृपया फिर से कोशिश करें।'
-            : 'Not quite. Please try again!';
+      const msg = learnMessage(preferredLanguage, 'incorrectSpoken');
       await speakTestFeedback(msg, voiceLanguage);
     }
-  }, [currentQ, selectedOptionId, stopListeningAnswer, saveCheckpoint, questionIndex, questions, checkpoint, checkStates, voiceLanguage]);
+  }, [currentQ, selectedOptionId, stopListeningAnswer, saveCheckpoint, questionIndex, questions, checkpoint, checkStates, voiceLanguage, preferredLanguage]);
 
   const handleTryAgain = async () => {
     if (!currentQ) return;
@@ -315,6 +317,12 @@ export function IntegratedTestScreen({
         : checkStates[currentQ._id] === 'incorrect'
           ? 'wrong'
           : 'skipped';
+    if (answerStatusForQuestion === 'skipped') {
+      await speakTestFeedback(
+        learnMessage(preferredLanguage, 'skippedSpoken'),
+        voiceLanguage,
+      );
+    }
     const answers: LearningCheckpoint['answers'] = questions.map((question) =>
       question._id === currentQ._id
         ? {
@@ -373,6 +381,7 @@ export function IntegratedTestScreen({
     saveCheckpoint,
     correctHistory,
     voiceLanguage,
+    preferredLanguage,
   ]);
 
   const handleRetake = () => {
@@ -408,7 +417,10 @@ export function IntegratedTestScreen({
 
   const repeatQuestion = useCallback(async () => {
     await stopListeningAnswer().catch(() => {});
-    await speakTestFeedback('Guess the character in front of you.', voiceLanguage);
+    await speakTestFeedback(
+      learnMessage(preferredLanguage, 'guessCharacter'),
+      voiceLanguage,
+    );
     if (currentQ?.questionType === 'number') {
       await sendBraillePattern([3, 4, 5, 6]).catch(() => {});
       await sendBraillePattern(currentQ.braillePattern[0] ?? []).catch(() => {});
@@ -416,7 +428,7 @@ export function IntegratedTestScreen({
       await sendBrailleLetter(currentQ.targetCharacter).catch(() => {});
     }
     await startListeningAnswer().catch(() => {});
-  }, [stopListeningAnswer, voiceLanguage, currentQ, sendBraillePattern, sendBrailleLetter, startListeningAnswer]);
+  }, [stopListeningAnswer, voiceLanguage, preferredLanguage, currentQ, sendBraillePattern, sendBrailleLetter, startListeningAnswer]);
 
   useEffect(() => {
     if (
@@ -439,27 +451,52 @@ export function IntegratedTestScreen({
     const wrongCount = questions.filter((q) => checkStates[q._id] === 'incorrect').length;
     const skippedCount = total - correctCount - wrongCount;
     const percentage = total > 0 ? Math.round((correctCount / total) * 100) : 0;
+    const isNumberQuiz = questions[0]?.questionType === 'number';
 
     return (
       <View style={styles.container}>
         <View style={styles.summaryCard}>
           <View style={styles.summaryMark} />
-          <Text style={styles.summaryTitle}>Checkpoint Complete!</Text>
-          <Text style={styles.summarySubtitle}>{quiz.title}</Text>
+          <Text style={styles.summaryTitle}>
+            {learnMessage(preferredLanguage, 'checkpointComplete')}
+          </Text>
+          <Text style={styles.summarySubtitle}>
+            {learnMessage(
+              preferredLanguage,
+              questions[0]?.questionType === 'number'
+                ? 'summaryTitleNumbers'
+                : 'summaryTitleLetters',
+              { range: quiz.batchLabel },
+            )}
+          </Text>
 
           <View style={styles.scorePill}>
             <Text style={styles.scorePillText}>
-              {correctCount} / {total} Correct ({percentage}%)
+              {learnMessage(preferredLanguage, 'correctCount', {
+                correct: correctCount,
+                total,
+                percent: percentage,
+              })}
             </Text>
           </View>
           <Text style={styles.summarySubtitle}>
-            Correct: {correctCount}  •  Wrong: {wrongCount}  •  Skipped: {skippedCount}
+            {learnMessage(preferredLanguage, 'resultCounts', {
+              correct: correctCount,
+              wrong: wrongCount,
+              skipped: skippedCount,
+            })}
           </Text>
 
           <Text style={styles.summaryBody}>
-            {nextAlphabetLabel
-              ? `Great job! Ready to continue learning with letter ${nextAlphabetLabel}.`
-              : 'Wonderful! You finished the final alphabet checkpoint.'}
+            {nextItemLabel
+              ? learnMessage(
+                  preferredLanguage,
+                  isNumberQuiz ? 'continueLearningNumber' : 'continueLearning',
+                  isNumberQuiz
+                    ? { number: nextItemLabel }
+                    : { letter: nextItemLabel },
+                )
+              : learnMessage(preferredLanguage, 'finishedFinalCheckpoint')}
           </Text>
 
           <Pressable
@@ -470,14 +507,22 @@ export function IntegratedTestScreen({
             }}
           >
             <Text style={styles.continuePrimaryBtnText}>
-              {nextAlphabetLabel
-                ? `Continue to Letter ${nextAlphabetLabel}`
-                : 'Finish Alphabets'}
+              {nextItemLabel
+                ? learnMessage(
+                    preferredLanguage,
+                    isNumberQuiz ? 'continueNumber' : 'continueLetter',
+                    isNumberQuiz
+                      ? { number: nextItemLabel }
+                      : { letter: nextItemLabel },
+                  )
+                : learnMessage(preferredLanguage, 'finishModule')}
             </Text>
           </Pressable>
 
           <Pressable style={styles.retakeBtn} onPress={handleRetake}>
-            <Text style={styles.retakeBtnText}>Practice This Check Again</Text>
+            <Text style={styles.retakeBtnText}>
+              {learnMessage(preferredLanguage, 'practiceAgain')}
+            </Text>
           </Pressable>
         </View>
       </View>
@@ -500,7 +545,9 @@ export function IntegratedTestScreen({
             onPress={() => handleBackQuestion().catch(() => {})}
           >
             <Image source={actionIcons.back} style={styles.controlIcon} resizeMode="contain" />
-            <Text style={styles.exitBtnText}>Back</Text>
+            <Text style={styles.exitBtnText}>
+              {learnMessage(preferredLanguage, 'back')}
+            </Text>
           </Pressable>
         )}
         <Pressable
@@ -511,12 +558,24 @@ export function IntegratedTestScreen({
             onExitTest();
           }}
         >
-          <Text style={styles.exitBtnText}>Lesson</Text>
+          <Text style={styles.exitBtnText}>
+            {learnMessage(preferredLanguage, 'lesson')}
+          </Text>
         </Pressable>
 
         <View style={styles.headerCenter}>
-          <Text style={styles.quizEyebrow}>QUICK CHECKPOINT</Text>
-          <Text style={styles.quizTitle}>{quiz.title}</Text>
+          <Text style={styles.quizEyebrow}>
+            {learnMessage(preferredLanguage, 'quickCheckpoint')}
+          </Text>
+          <Text style={styles.quizTitle}>
+            {learnMessage(
+              preferredLanguage,
+              currentQ.questionType === 'number'
+                ? 'summaryTitleNumbers'
+                : 'summaryTitleLetters',
+              { range: quiz.batchLabel },
+            )}
+          </Text>
         </View>
 
         <View style={styles.counterBadge}>
@@ -542,25 +601,28 @@ export function IntegratedTestScreen({
       <View style={styles.bleStrip}>
         <Text style={styles.bleStripText}>
           {bleStatus === 'connected'
-            ? 'Pattern sent to ESP32_Braille'
-            : 'Hardware not connected — visual & voice mode active'}
+            ? learnMessage(preferredLanguage, 'connectedPatternSent')
+            : learnMessage(preferredLanguage, 'disconnectedVoiceMode')}
         </Text>
         {bleStatus === 'connected' && (
           <Pressable
             onPress={() => repeatQuestion().catch(() => {})}
             style={styles.resendChip}
           >
-            <Text style={styles.resendChipText}>Repeat</Text>
+            <Text style={styles.resendChipText}>
+              {learnMessage(preferredLanguage, 'repeat')}
+            </Text>
           </Pressable>
         )}
       </View>
 
       {/* Question Card */}
       <View style={styles.questionCard}>
-        <Text style={styles.promptTitle}>{currentQ.prompt}</Text>
+        <Text style={styles.promptTitle}>
+          {learnMessage(preferredLanguage, 'identifyPattern')}
+        </Text>
         <Text style={styles.promptSubtitle}>
-          Feel the Braille dots or inspect the pattern below, then speak or tap
-          your answer.
+          {learnMessage(preferredLanguage, 'questionInstruction')}
         </Text>
 
         <View style={styles.brailleWrap}>
@@ -574,28 +636,23 @@ export function IntegratedTestScreen({
 
         {/* Shared Voice Controls */}
         <View style={styles.voiceRow}>
-          <Pressable
+          <View
             style={[
               styles.voiceLangPill,
-              voiceLanguage === 'Hindi' && styles.voiceLangPillHindi,
-              voiceLanguage === 'Marathi' && styles.voiceLangPillMarathi,
             ]}
-            onPress={handleToggleVoiceLanguage}
-            disabled={isListeningAnswer}
           >
             <Text style={styles.voiceLangPillText}>{voiceLanguage}</Text>
-          </Pressable>
+          </View>
         </View>
 
         {isListeningAnswer && (
           <View style={styles.listeningBanner}>
             <ActivityIndicator size="small" color={Colors.coral} />
             <Text style={styles.listeningBannerText}>
-              {voiceLanguage === 'Marathi'
-                ? `ऐकत आहे... अक्षराचे नाव बोला`
-                : voiceLanguage === 'Hindi'
-                  ? `सुन रहे हैं... अक्षर का नाम बोलें`
-                  : `Listening... Speak the letter name`}
+              {learnMessage(
+                preferredLanguage,
+                currentQ?.questionType === 'number' ? 'listeningNumber' : 'listening',
+              )}
             </Text>
           </View>
         )}
@@ -620,7 +677,9 @@ export function IntegratedTestScreen({
               onPress={() => startListeningAnswer()}
               style={styles.retryVoiceChip}
             >
-              <Text style={styles.retryVoiceChipText}>Retry Voice</Text>
+              <Text style={styles.retryVoiceChipText}>
+                {learnMessage(preferredLanguage, 'retryVoice')}
+              </Text>
             </Pressable>
           </View>
         )}
@@ -672,7 +731,9 @@ export function IntegratedTestScreen({
           <View style={styles.resultBannerCorrect}>
             <Image source={actionIcons.correct} style={styles.feedbackIcon} resizeMode="contain" />
             <Text style={styles.resultBannerTitleCorrect}>
-              Correct! That is {validationPreview.correctLabel}.
+              {learnMessage(preferredLanguage, 'correctFeedback', {
+                label: validationPreview.correctLabel,
+              })}
             </Text>
             {!!currentQ.explanation && (
               <Text style={styles.resultBannerDesc}>{currentQ.explanation}</Text>
@@ -684,8 +745,9 @@ export function IntegratedTestScreen({
           <View style={styles.resultBannerIncorrect}>
             <Image source={actionIcons.incorrect} style={styles.feedbackIcon} resizeMode="contain" />
             <Text style={styles.resultBannerTitleIncorrect}>
-              Incorrect — you selected "{validationPreview.selectedLabel}".
-              Try again!
+              {learnMessage(preferredLanguage, 'incorrectFeedback', {
+                label: validationPreview.selectedLabel ?? '',
+              })}
             </Text>
           </View>
         )}
@@ -701,14 +763,18 @@ export function IntegratedTestScreen({
               onPress={handleCheckAnswer}
               disabled={!selectedOptionId}
             >
-              <Text style={styles.checkBtnText}>Check Answer</Text>
+              <Text style={styles.checkBtnText}>
+                {learnMessage(preferredLanguage, 'checkAnswer')}
+              </Text>
             </Pressable>
           )}
 
           {checkState === 'incorrect' && (
             <>
               <Pressable style={styles.tryAgainBtn} onPress={handleTryAgain}>
-                <Text style={styles.tryAgainBtnText}>Try Again</Text>
+                <Text style={styles.tryAgainBtnText}>
+                  {learnMessage(preferredLanguage, 'tryAgain')}
+                </Text>
               </Pressable>
               <Pressable
                 style={styles.skipNextBtn}
@@ -716,7 +782,10 @@ export function IntegratedTestScreen({
               >
                 <Image source={actionIcons.next} style={styles.controlIcon} resizeMode="contain" />
                 <Text style={styles.skipNextBtnText}>
-                  {isLastQuestion ? 'Finish' : 'Next'}
+                  {learnMessage(
+                    preferredLanguage,
+                    isLastQuestion ? 'finishQuestion' : 'next',
+                  )}
                 </Text>
               </Pressable>
             </>
@@ -729,7 +798,10 @@ export function IntegratedTestScreen({
             >
               <Image source={actionIcons.next} style={styles.controlIcon} resizeMode="contain" />
               <Text style={styles.nextQuestionBtnText}>
-                {isLastQuestion ? 'See Checkpoint Result' : 'Next Question'}
+                {learnMessage(
+                  preferredLanguage,
+                  isLastQuestion ? 'seeCheckpointResult' : 'nextQuestion',
+                )}
               </Text>
             </Pressable>
           )}

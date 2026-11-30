@@ -14,11 +14,13 @@ import {
   type LearnModuleId,
 } from '../../constants/learnModules';
 import { Colors } from '../../constants/theme';
+import { learnMessage } from '../../constants/learnLocales';
 import type { BleConnectionStatus } from '../../services/bleService';
-import type { LearningModuleStatus } from '../../types';
+import type { LearningModuleStatus, PreferredLanguage } from '../../types';
 
 export type LearnModuleGridProps = {
   modules: LearnModuleDefinition[];
+  preferredLanguage: PreferredLanguage;
   completedItems: string[];
   moduleStatuses: LearningModuleStatus[];
   loading: boolean;
@@ -36,6 +38,7 @@ export type LearnModuleGridProps = {
 
 export function LearnModuleGrid({
   modules,
+  preferredLanguage,
   completedItems,
   moduleStatuses,
   loading,
@@ -61,12 +64,16 @@ export function LearnModuleGrid({
       {/* Clean Educational Header */}
       <View style={styles.headerRow}>
         <View style={styles.headerCopy}>
-          <Text style={styles.title}>Learn Braille</Text>
+          <Text style={styles.title}>
+            {learnMessage(preferredLanguage, 'learnBraille')}
+          </Text>
         </View>
         <View style={styles.summaryPill}>
           <Text style={styles.summaryCount}>{totalCompleted}</Text>
           <Text style={styles.summaryLabel}>
-            {totalAvailable > 0 ? `/ ${totalAvailable} learnt` : 'learnt'}
+            {totalAvailable > 0
+              ? `/ ${totalAvailable} ${learnMessage(preferredLanguage, 'learntCount')}`
+              : learnMessage(preferredLanguage, 'learntCount')}
           </Text>
         </View>
       </View>
@@ -74,6 +81,7 @@ export function LearnModuleGrid({
       {/* Preserved ESP32 BLE Hardware Connection Card */}
       <BleConnectionCard
         status={bleStatus}
+        preferredLanguage={preferredLanguage}
         deviceName={bleDeviceName}
         errorMessage={bleErrorMessage}
         lastSentLetter={lastSentLetter}
@@ -87,7 +95,7 @@ export function LearnModuleGrid({
         <View style={styles.syncBanner}>
           <ActivityIndicator size="small" color={Colors.purple} />
           <Text style={styles.syncBannerText}>
-            Loading published curriculum lessons...
+            {learnMessage(preferredLanguage, 'loadingCurriculum')}
           </Text>
         </View>
       )}
@@ -96,7 +104,9 @@ export function LearnModuleGrid({
         <View style={styles.errorBanner}>
           <Text style={styles.errorBannerText}>{errorMessage}</Text>
           <Pressable onPress={onRetry} style={styles.retryPill}>
-            <Text style={styles.retryPillText}>Retry</Text>
+            <Text style={styles.retryPillText}>
+              {learnMessage(preferredLanguage, 'retry')}
+            </Text>
           </Pressable>
         </View>
       )}
@@ -128,7 +138,10 @@ export function LearnModuleGrid({
               ]}
               disabled={!isUnlocked}
               accessibilityRole="button"
-              accessibilityLabel={`${mod.title} module${isUnlocked ? '' : ', locked'}`}
+              accessibilityLabel={learnMessage(preferredLanguage, 'moduleAccessibility', {
+                module: mod.title,
+                locked: isUnlocked ? '' : `, ${learnMessage(preferredLanguage, 'locked').toLowerCase()}`,
+              })}
               accessibilityState={{ disabled: !isUnlocked }}
             >
               <View style={styles.cardTopRow}>
@@ -144,15 +157,21 @@ export function LearnModuleGrid({
 
                 {!isUnlocked ? (
                   <View style={styles.lockedPill}>
-                    <Text style={styles.lockedPillText}> Locked</Text>
+                    <Text style={styles.lockedPillText}>
+                      {learnMessage(preferredLanguage, 'locked')}
+                    </Text>
                   </View>
                 ) : moduleStatus?.completed ? (
                   <View style={styles.donePill}>
-                    <Text style={styles.donePillText}> Done</Text>
+                    <Text style={styles.donePillText}>
+                      {learnMessage(preferredLanguage, 'done')}
+                    </Text>
                   </View>
                 ) : total === 0 ? (
                   <View style={styles.pendingPill}>
-                    <Text style={styles.pendingPillText}>Soon</Text>
+                    <Text style={styles.pendingPillText}>
+                      {learnMessage(preferredLanguage, 'soon')}
+                    </Text>
                   </View>
                 ) : (
                   <View style={styles.countPill}>
@@ -187,13 +206,17 @@ export function LearnModuleGrid({
                     />
                   </View>
                   <Text style={styles.progressCaption}>
-                    {done}/{total} learnt · {pct}% complete
+                    {learnMessage(preferredLanguage, 'itemsLearnt', {
+                      done,
+                      total,
+                      percent: pct,
+                    })}
                   </Text>
                 </View>
               ) : (
                 <View style={styles.missingWrap}>
                   <Text style={styles.missingCaption}>
-                    Content not published yet
+                    {learnMessage(preferredLanguage, 'contentUnpublished')}
                   </Text>
                 </View>
               )}

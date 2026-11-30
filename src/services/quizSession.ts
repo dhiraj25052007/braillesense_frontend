@@ -9,6 +9,7 @@
 import type { LearnModuleItem } from '../constants/learnModules';
 import type { VoiceLanguage } from './voiceService';
 import type { TestQuestion, TestQuestionOption } from '../types';
+import { learnMessage } from '../constants/learnLocales';
 
 export type CheckpointQuestion = TestQuestion & {
   targetCharacter: string;
@@ -174,36 +175,19 @@ export function getVoiceMatchFeedback(
   voiceLanguage: VoiceLanguage,
 ): { uiText: string; spokenText: string } {
   if (matched && matchedLabel) {
-    const uiText =
-      voiceLanguage === 'Marathi'
-        ? `ऐकले: "${spokenRaw}". निवडलेला पर्याय: "${matchedLabel}".`
-        : voiceLanguage === 'Hindi'
-          ? `सुना गया: "${spokenRaw}"। चुना गया विकल्प: "${matchedLabel}"।`
-          : `I heard "${spokenRaw}". Selected option: "${matchedLabel}".`;
-
-    const spokenText =
-      voiceLanguage === 'Marathi'
-        ? `मी ऐकले ${matchedLabel}. तुमचे उत्तर निवडले आहे.`
-        : voiceLanguage === 'Hindi'
-          ? `मैंने सुना ${matchedLabel}। आपका उत्तर चुन लिया गया है।`
-          : `I heard ${matchedLabel}. Your answer has been selected.`;
-
-    return { uiText, spokenText };
+    return {
+      uiText: learnMessage(voiceLanguage, 'voiceMatchedUi', {
+        spokenRaw,
+        matchedLabel,
+      }),
+      spokenText: learnMessage(voiceLanguage, 'voiceMatchedSpoken', {
+        matchedLabel,
+      }),
+    };
   }
 
-  const uiText =
-    voiceLanguage === 'Marathi'
-      ? `ऐकले: "${spokenRaw}", पण पर्याय जुळला नाही. कृपया पुन्हा बोला.`
-      : voiceLanguage === 'Hindi'
-        ? `सुना गया: "${spokenRaw}", लेकिन कोई विकल्प मेल नहीं खाया। कृपया दोबारा बोलें।`
-        : `Heard "${spokenRaw}", but it did not match an option. Please repeat.`;
-
-  const spokenText =
-    voiceLanguage === 'Marathi'
-      ? 'कृपया तुमचे उत्तर पुन्हा सांगा.'
-      : voiceLanguage === 'Hindi'
-        ? 'कृपया अपना उत्तर दोहराएं।'
-        : 'Please repeat your answer.';
-
-  return { uiText, spokenText };
+  return {
+    uiText: learnMessage(voiceLanguage, 'voiceUnmatchedUi', { spokenRaw }),
+    spokenText: learnMessage(voiceLanguage, 'voiceUnmatchedSpoken'),
+  };
 }

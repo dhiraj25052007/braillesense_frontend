@@ -12,7 +12,7 @@ import {
   buildCheckpointQuiz,
   type CheckpointQuiz,
 } from '../../services/quizSession';
-import type { Lesson } from '../../types';
+import type { Lesson, PreferredLanguage } from '../../types';
 import type { HardwareCommand } from '../../constants/ble';
 import type {
   LearningModulePosition,
@@ -23,6 +23,7 @@ import type {
 
 export type LearnScreenProps = {
   lessons: Lesson[];
+  preferredLanguage?: PreferredLanguage;
   loading: boolean;
   errorMessage: string;
   onRetry: () => void;
@@ -58,6 +59,7 @@ type ActiveCheckpointState = {
 
 export function LearnScreen({
   lessons,
+  preferredLanguage = 'English',
   loading,
   errorMessage,
   onRetry,
@@ -74,7 +76,10 @@ export function LearnScreen({
   modulePositions = [],
   onSaveModulePosition,
 }: LearnScreenProps) {
-  const modules = useMemo(() => buildLearnModules(lessons), [lessons]);
+  const modules = useMemo(
+    () => buildLearnModules(lessons, preferredLanguage),
+    [lessons, preferredLanguage],
+  );
 
   const [view, setView] = useState<LearnViewState>(
     initialModuleId ? 'module' : 'grid',
@@ -513,7 +518,8 @@ export function LearnScreen({
     return (
       <IntegratedTestScreen
         quiz={activeCheckpoint.quiz}
-        nextAlphabetLabel={nextItem?.character ?? null}
+        preferredLanguage={preferredLanguage}
+        nextItemLabel={nextItem?.character ?? null}
         onCompleteTest={handleCompleteTest}
         onExitTest={handleExitTest}
         physicalCommand={physicalTestCommand}
@@ -538,6 +544,7 @@ export function LearnScreen({
     return (
       <LearnModuleScreen
         module={activeModule}
+        preferredLanguage={preferredLanguage}
         currentIndex={currentIndex}
         completedItems={completedItems}
         moduleCompletedBanner={moduleCompletedBanner}
@@ -562,6 +569,7 @@ export function LearnScreen({
   return (
     <LearnModuleGrid
       modules={modules}
+      preferredLanguage={preferredLanguage}
       completedItems={completedItems}
       moduleStatuses={moduleStatuses}
       loading={loading}

@@ -116,17 +116,37 @@ export type LessonItem = {
   character: string;
   braillePattern: number[];
   explanation?: string;
+  translations?: LessonItemTranslations;
 };
 
 export type LessonCategory = 'Letters' | 'Numbers' | 'Words' | 'Basics';
-export type LessonLanguage = 'English' | 'Hindi';
+export type LessonLanguage = PreferredLanguage;
 export type LessonDifficulty = 'Beginner' | 'Intermediate' | 'Advanced';
+
+export type LessonTranslation = {
+  title?: string;
+  description?: string;
+};
+
+export type LessonLocaleKey = 'hi' | 'mr';
+
+export type LessonTranslations = Partial<
+  Record<LessonLocaleKey, LessonTranslation>
+>;
+
+export type LessonItemTranslations = Partial<
+  Record<
+    LessonLocaleKey,
+    { explanation?: string }
+  >
+>;
 
 export type Lesson = {
   _id: string;
   title: string;
   description: string;
   language: LessonLanguage;
+  translations?: LessonTranslations;
   category: LessonCategory;
   difficulty: LessonDifficulty;
   content: LessonItem[];
@@ -139,6 +159,7 @@ export type CreateLessonInput = {
   title: string;
   description: string;
   language: LessonLanguage;
+  translations?: LessonTranslations;
   category: LessonCategory;
   difficulty: LessonDifficulty;
   content: LessonItem[];
