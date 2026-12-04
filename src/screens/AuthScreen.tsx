@@ -1,7 +1,9 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  Keyboard,
   KeyboardAvoidingView,
+  type LayoutChangeEvent,
   Platform,
   Pressable,
   ScrollView,
@@ -37,12 +39,66 @@ export default function AuthScreen({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [keyboardPadding, setKeyboardPadding] = useState(0);
+
+  // Track root layout height so Android edge-to-edge gets exact IME padding without double-padding
+  const layoutBoundsRef = useRef({
+    width: 0,
+    unshrunkHeight: 0,
+    currentHeight: 0,
+  });
 
   // Refs for sequential keyboard focus
   const childNameRef = useRef<any>(null);
   const childAgeRef = useRef<any>(null);
   const emailRef = useRef<any>(null);
   const passwordRef = useRef<any>(null);
+
+  useEffect(() => {
+    if (Platform.OS !== 'android') {
+      return;
+    }
+
+    const showSubscription = Keyboard.addListener('keyboardDidShow', (event) => {
+      const imeHeight = event.endCoordinates?.height ?? 0;
+      const { unshrunkHeight, currentHeight } = layoutBoundsRef.current;
+      const alreadyShrank =
+        unshrunkHeight > 0 && currentHeight > 0
+          ? Math.max(0, unshrunkHeight - currentHeight)
+          : 0;
+      setKeyboardPadding(Math.max(0, imeHeight - alreadyShrank));
+    });
+
+    const hideSubscription = Keyboard.addListener('keyboardDidHide', () => {
+      setKeyboardPadding(0);
+      layoutBoundsRef.current.unshrunkHeight =
+        layoutBoundsRef.current.currentHeight;
+    });
+
+    return () => {
+      showSubscription.remove();
+      hideSubscription.remove();
+    };
+  }, []);
+
+  const handleRootLayout = (event: LayoutChangeEvent) => {
+    const { width, height } = event.nativeEvent.layout;
+    const prev = layoutBoundsRef.current;
+
+    if (prev.width !== width) {
+      layoutBoundsRef.current = {
+        width,
+        unshrunkHeight: height,
+        currentHeight: height,
+      };
+      return;
+    }
+
+    layoutBoundsRef.current.currentHeight = height;
+    if (height > prev.unshrunkHeight) {
+      layoutBoundsRef.current.unshrunkHeight = height;
+    }
+  };
 
   const handleSubmit = async () => {
     setError('');
@@ -76,6 +132,7 @@ export default function AuthScreen({
       }
     }
 
+    Keyboard.dismiss();
     setBusy(true);
 
     try {
@@ -114,14 +171,24 @@ export default function AuthScreen({
   };
 
   return (
-    <SafeAreaView style={styles.safe} edges={['top', 'bottom', 'left', 'right']}>
+    <SafeAreaView
+      style={styles.safe}
+      edges={['top', 'bottom', 'left', 'right']}
+      onLayout={handleRootLayout}
+    >
       <StatusBar barStyle="dark-content" />
 
       <KeyboardAvoidingView
-        style={styles.flex}
+        style={[
+          styles.flex,
+          Platform.OS === 'android' && keyboardPadding > 0
+            ? { paddingBottom: keyboardPadding }
+            : null,
+        ]}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
         <ScrollView
+          style={styles.flex}
           contentContainerStyle={styles.container}
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="on-drag"
@@ -311,6 +378,7 @@ export default function AuthScreen({
 
                 <Pressable
                   onPress={() => {
+                    Keyboard.dismiss();
                     setIsRegistering(!isRegistering);
                     setError('');
                     setNotice('');
